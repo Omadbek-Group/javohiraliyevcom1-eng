@@ -1,4 +1,4 @@
-"""External sign-in and assistant routes. Provider secrets stay on the backend."""
+"""External sign-in routes. Provider secrets stay on the backend."""
 import base64
 import hashlib
 import hmac
@@ -48,32 +48,27 @@ class PhoneCode(Phone):
     code: str = Field(pattern=r"^\d{4,8}$")
 
 
-class ChatMessage(BaseModel):
-    role: str = Field(pattern="^(user|assistant)$")
-    content: str = Field(min_length=1, max_length=3000)
-
-
-class Chat(BaseModel):
-    messages: list[ChatMessage] = Field(min_length=1, max_length=20)
+def rate_limit(db, digest, key, maximum, seconds):
+    with db() as conn:
+        row = conn.execute("""INSERT INTO request_limits(key, hits, expires) VALUES(%s,1,now() + %s * interval '1 second')
+            ON CONFLICT(key) DO UPDATE SET
+            hits=CASE WHEN request_limits.expires<=now() THEN 1 ELSE request_limits.hits+1 END,
+            expires=CASE WHEN request_limits.expires<=now() THEN EXCLUDED.expires ELSE request_limits.expires END
+            RETURNING hits""", (digest(key), seconds)).fetchone()
+        if row["hits"] > maximum:
+            raise HTTPException(429, "So‘rovlar ko‘payib ketdi. Biroz kutib qayta urinib ko‘ring.")
 
 
 def install_routes(app, db, account, session, digest):
     def limit(key, maximum, seconds):
-        with db() as conn:
-            row = conn.execute("""INSERT INTO request_limits(key, hits, expires) VALUES(%s,1,now() + %s * interval '1 second')
-                ON CONFLICT(key) DO UPDATE SET
-                hits=CASE WHEN request_limits.expires<=now() THEN 1 ELSE request_limits.hits+1 END,
-                expires=CASE WHEN request_limits.expires<=now() THEN EXCLUDED.expires ELSE request_limits.expires END
-                RETURNING hits""", (digest(key), seconds)).fetchone()
-            if row["hits"] > maximum:
-                raise HTTPException(429, "So‘rovlar ko‘payib ketdi. Biroz kutib qayta urinib ko‘ring.")
+        rate_limit(db, digest, key, maximum, seconds)
 
     @app.get("/api/auth/config")
     def configuration():
         return {"google_url": os.getenv("APP_URL", "http://localhost:3000").rstrip("/") + "/api/auth/google",
                 "google": all(os.getenv(key) for key in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI")),
                 "phone": all(os.getenv(key) for key in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_VERIFY_SERVICE_SID")),
-                "assistant": bool(os.getenv("OLLAMA_MODEL"))}
+                "assistant": bool(os.getenv("OLLAMA_MODEL", "").strip() or os.getenv("ASSISTANT_LLAMA_CPP_URL", "").strip())}
 
     @app.get("/api/auth/google")
     def google_start(client: str = "", app_challenge: str = ""):
@@ -187,30 +182,3 @@ def install_routes(app, db, account, session, digest):
                 (data.phone, "Usta")).fetchone()
             session(conn, response, row["id"])
         return {"ok": True}
-
-    @app.post("/api/assistant")
-    def assistant(data: Chat, request: Request):
-        user = account(request)
-        model = os.getenv("OLLAMA_MODEL")
-        if not model:
-            raise HTTPException(503, "AI yordamchi hali ulanmagan. Serverda mahalliy modelni sozlang.")
-        limit("assistant:" + str(user["id"]), 30, 300)
-        if data.messages[-1].role != "user":
-            raise HTTPException(422, "Oxirgi xabar foydalanuvchi savoli bo‘lishi kerak.")
-        system = ("Siz USTA PRO qurilish yordamchisisiz. O‘zbek tilida aniq javob bering. "
-                  "Hisob formulalari va foydalanuvchi kiritgan o‘lchamlarni tushuntiring. Narxlarni o‘ylab topmang. "
-                  "Rasm yoki sensor yuborilmagan bo‘lsa haqiqiy o‘lchov yoki sanoq natijasini da’vo qilmang. "
-                  "Muhandislik loyihalarida mutaxassis tasdig‘i kerakligini mos holatda ayting.")
-        body = json.dumps({"model": model, "stream": False,
-                           "messages": [{"role": "system", "content": system}] +
-                               [message.model_dump() for message in data.messages]}).encode()
-        query = HTTPRequest("http://127.0.0.1:11434/api/chat", data=body, headers={"Content-Type": "application/json"})
-        try:
-            with urlopen(query, timeout=90) as response:
-                result = json.loads(response.read(1_000_000))
-            content = result["message"]["content"]
-            if not isinstance(content, str) or not content.strip():
-                raise ValueError("Empty reply")
-            return {"content": content[:20000]}
-        except (URLError, TimeoutError, ValueError, KeyError, TypeError) as exc:
-            raise HTTPException(502, "AI yordamchidan javob olinmadi. Modelni tekshiring.") from exc

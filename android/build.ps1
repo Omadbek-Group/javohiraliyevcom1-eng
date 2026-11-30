@@ -44,6 +44,7 @@ $classFiles = @(Get-ChildItem -LiteralPath "$build/classes" -Recurse -Filter '*.
 Invoke-BuildTool $java (@('-cp',"$BuildTools/lib/d8.jar",'com.android.tools.r8.D8',
     '--lib',$AndroidJar,'--min-api','26','--output',"$build/dex") + $classFiles)
 
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::Open("$build/raw.apk",[IO.Compression.ZipArchiveMode]::Update)
 try {

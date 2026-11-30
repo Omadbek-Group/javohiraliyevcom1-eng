@@ -354,6 +354,11 @@ Use the requested dimensions, leave circulation space, and use no Markdown."""
 from backend.auth_routes import install_routes
 install_routes(app, db, account, session, digest)
 
+from backend.assistant_routes import allow_guest, install_assistant
+from backend.assistant_speech import install_assistant_speech
+install_assistant(app, db, account, digest)
+install_assistant_speech(app, db, account, digest, allow_guest)
+
 from backend.furniture import install_furniture
 install_furniture(app, db, account)
 

@@ -8,6 +8,10 @@ export default {
   turbopack: {root},
   outputFileTracingRoot: root,
   ...(android ? {output:'export', distDir:'.apk-web'} : {
+    // Android's static export uses .next internally. Keep the web build separate.
+    distDir: '.next-web',
+    // Let the assistant backend return its own message when generation times out.
+    experimental: {proxyTimeout: 55_000},
     async rewrites() {
       return [{source:'/api/:path*', destination:backend + '/api/:path*'}];
     },

@@ -1,13 +1,15 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useImperativeHandle, useRef, useState, type Ref} from 'react';
 import dynamic from 'next/dynamic';
 import {furniturePlacementError,alignFurniture,furnitureEstimate,duplicateFurniture,applyFurnitureVoice,furnitureCatalog,validCatalogProduct,type FurnitureProduct} from './furniture-core.mjs';
-import {PlannerVoice} from './planner-voice';
 import {modelMetrics,floorOf,floorCount} from './house-model.mjs';
 import {Box, Grid2X2, Redo2, Undo2} from 'lucide-react';
 import {objectTypes, palettes, rectangle, roomTypes, suggestPlan, validPlan} from './domain.mjs';
 import {api, download, fmt, id, json, type Element, type Entry, type Plan, type Save} from './shared';
+import {architecturalAddition, type PlanCommand} from './assistant-commands';
+
+export type PlannerAssistantHandle = {draftKey: string; apply: (command: PlanCommand) => string};
 
 const Scene = dynamic(() => import('./scene'), {ssr:false, loading:() => <p>3D sahna yuklanmoqda…</p>});
 const initialPlan:Plan = {width:12,depth:8,lotWidth:14,lotDepth:10,height:2.8,style:'Modern',roof:false,elements:[]};
@@ -15,7 +17,7 @@ const legacyDraftKey = 'usta-planner-draft';
 const snap = (value:number) => Math.round(value*4)/4;
 const dimensions = {width:'Uy uzunligi (m)',depth:'Uy kengligi (m)',lotWidth:'Yer uzunligi (m)',lotDepth:'Yer kengligi (m)',height:'Devor balandligi (m)'};
 
-export function Planner({initial,save,owner='offline'}: {initial?:Entry; save:Save;owner?:string}) {
+export function Planner({initial,save,owner='offline',assistantActions}: {initial?:Entry; save:Save;owner?:string;assistantActions?:Ref<PlannerAssistantHandle>}) {
   const draftKey='usta-planner-draft:'+owner+(initial?.id&&initial.id!=='draft'?':'+initial.id:'');
   const [plan,setPlan] = useState<Plan>(validPlan(initial?.payload.plan) ? initial!.payload.plan as Plan : initialPlan);
   const [legacy,setLegacy]=useState<Plan>();
@@ -88,13 +90,34 @@ export function Planner({initial,save,owner='offline'}: {initial?:Entry; save:Sa
       if(before&&after&&(before.x!==after.x||before.y!==after.y))return {...element,x:element.x+after.x-before.x,y:element.y+after.y-before.y};
       return element;
     })};
-    if (!validPlan(next)) {setMessage('O‘lchamlar va elementlar uy yoki yer chegarasida bo‘lishi kerak.'); return;}
+    if (!validPlan(next)) {setMessage('O‘lchamlar va elementlar uy yoki yer chegarasida bo‘lishi kerak.'); return false;}
     const invalid=next.elements.find(element=>element.furniture&&furniturePlacementError(next,element));
-    if(invalid){setMessage(furniturePlacementError(next,invalid)??'Mebel joylashuvi yaroqsiz.');return;}
+    if(invalid){setMessage(furniturePlacementError(next,invalid)??'Mebel joylashuvi yaroqsiz.');return false;}
     remember(plan);
     setPlan(next);
     setMessage('');
+    return true;
   }
+
+  useImperativeHandle(assistantActions, () => ({
+    draftKey,
+    apply(command) {
+      if (!ready || drag.current || drawing) throw new Error('Avval rejadagi joriy tahrirni yakunlang.');
+      if (command.kind === 'furniture') {
+        const next = applyFurnitureVoice(plan, command.text, selection, floor, catalogProducts);
+        const added = next.elements.find(element => !plan.elements.some(previous => previous.id === element.id));
+        if (!added || !commit(next)) throw new Error('Mebelni rejaga joylashtirib bo‘lmadi.');
+        setSelection(added.id);
+        setFloor(floorOf(added));
+        return `${added.furniture?.name ?? 'Mebel'} ${floorOf(added) + 1}-qavatga joylandi.`;
+      }
+      const element = architecturalAddition(plan, command, floor);
+      if (!commit({...plan, elements:[...plan.elements,element]})) throw new Error('Elementni rejaga qo‘shib bo‘lmadi.');
+      setSelection(element.id);
+      setFloor(element.floor);
+      return `${element.type} ${element.floor + 1}-qavatning old tomoniga qo‘shildi.`;
+    },
+  }));
   function history(back:boolean) {
     const past = back ? undo : redo;
     const next = past.at(-1);
@@ -154,27 +177,8 @@ export function Planner({initial,save,owner='offline'}: {initial?:Entry; save:Sa
     } catch (error) {setMessage((error as Error).message);}
     finally {setBusy(false);}
   }
-  function voice(text:string) {
-    const normalized=text.toLowerCase();
-    if(/divan|karavot|shkaf|stol|stul/.test(normalized)){commit(applyFurnitureVoice(plan,text,selection,floor,catalogProducts));return;}
-    if(/qavat.*(qo.sh|yarat)/.test(normalized)){commit({...plan,floors:floorCount(plan)+1});return;}
-    if(/(tom|devor).*(qora|oq)/.test(normalized)){
-      const colors=plan.materials??{wall:palettes[plan.style][0],floor:palettes[plan.style][1],roof:palettes[plan.style][2],ceiling:'#e8e8f0'};
-      commit({...plan,materials:{...colors,[normalized.includes('tom')?'roof':'wall']:normalized.includes('qora')?'#25252d':'#f4f4ef'}});return;
-    }
-    if(/deraza.*katta/.test(normalized)){
-      if(!selected||!['Deraza','Panoramali oyna'].includes(selected.type))throw new Error('Avval derazani tanlang.');
-      commit({...plan,elements:plan.elements.map(e=>e.id===selected.id?{...e,w:Math.min(e.w+.5,plan.width-e.x)}:e)});return;
-    }
-    const type=/deraza/.test(normalized)?'Deraza':/devor/.test(normalized)?'Devor':/xona/.test(normalized)?'Yotoqxona':null;
-    if(type&&/(qo.sh|yarat)/.test(normalized)){
-      const element={id:id(),type,floor,x:0,y:0,w:Math.min(type==='Deraza'?1.4:3,plan.width),d:Math.min(type==='Yotoqxona'?2.5:.15,plan.depth)};
-      commit({...plan,elements:[...plan.elements,element]});setSelection(element.id);return;
-    }
-    throw new Error('Buyruq aniqlanmadi. Ko‘rsatilgan qisqa buyruqlardan foydalaning.');
-  }
   return <>
-    <PlannerVoice apply={voice}/><div className="split planner-grid">
+    <div className="split planner-grid">
       <section className="panel">
         <div className="toolbar"><button aria-pressed={view==='2d'} onClick={() => setView('2d')}><Grid2X2 size={16}/> 2D reja</button><button aria-pressed={view==='3d'} onClick={() => setView('3d')}><Box size={16}/> 3D ko‘rinish</button><button disabled={!undo.length} aria-label="Bekor qilish" onClick={() => history(true)}><Undo2 size={17}/></button><button disabled={!redo.length} aria-label="Qaytarish" onClick={() => history(false)}><Redo2 size={17}/></button>{view === '3d' && <button aria-pressed={inside} onClick={() => setInside(!inside)}>{inside ? 'Tashqaridan' : 'Ichkaridan'}</button>}</div>
         {view==='2d' ? <svg className="blueprint" style={{aspectRatio:plan.width/plan.depth,"--surface-ratio":plan.width/plan.depth} as React.CSSProperties} viewBox={['0','0',plan.width,plan.depth].join(' ')} preserveAspectRatio="none" onPointerDown={event=>{

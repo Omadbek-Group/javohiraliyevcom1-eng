@@ -24,13 +24,18 @@ const Showroom = dynamic(() => import("./furniture-showroom"), {
   ssr: false,
   loading: () => <p>3D salon yuklanmoqda…</p>,
 });
+export type FurnitureStoreStart =
+  | { view: "favorites" | "chosen" }
+  | { view: "search"; name: string };
+
 type Props = {
   records: RecordRow[];
   owner: string;
   onPlace: (entry: Entry) => void;
   onCreate: () => void;
+  start?: FurnitureStoreStart;
 };
-export function FurnitureStore({ records, owner, onPlace, onCreate }: Props) {
+export function FurnitureStore({ records, owner, onPlace, onCreate, start }: Props) {
   const favoritesKey = "usta-furniture-favorites:" + owner,
     chosenKey = "usta-furniture-chosen:" + owner;
   const [products, setProducts] = useState<FurnitureProduct[]>(
@@ -38,11 +43,11 @@ export function FurnitureStore({ records, owner, onPlace, onCreate }: Props) {
   );
   const [mode, setMode] = useState<"catalog" | "salon">("catalog");
   const [category, setCategory] = useState("all"),
-    [search, setSearch] = useState("");
+    [search, setSearch] = useState(start?.view === "search" ? start.name : "");
   const [favorites, setFavorites] = useState<string[]>([]),
     [chosen, setChosen] = useState<string[]>([]);
-  const [favoritesOnly, setFavoritesOnly] = useState(false),
-    [chosenOnly, setChosenOnly] = useState(false);
+  const [favoritesOnly, setFavoritesOnly] = useState(start?.view === "favorites"),
+    [chosenOnly, setChosenOnly] = useState(start?.view === "chosen");
   const [detail, setDetail] = useState<FurnitureProduct>(),
     [placing, setPlacing] = useState<FurnitureProduct>();
   const [admin, setAdmin] = useState(false),

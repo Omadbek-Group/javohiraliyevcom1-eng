@@ -88,7 +88,13 @@ Telefon orqali kirish Twilio Verify bilan ishlaydi. Twilio’da Verify Service y
 
 Login va shaxsiy dashboard ajratildi. Android’ning ichki oflayn rejimida avvalgi kamera, kalkulyator va reja vositalarini alohida ochish mumkin. Shaxsiy loyihalar va hisobga bog‘liq amallar server sessiyasini talab qiladi.
 
-AI Usta chat mavjud `OLLAMA_MODEL` orqali haqiqiy mahalliy modelga ulanadi. Model bo‘lmasa xatolik holati ko‘rsatiladi. Suhbat matni foydalanuvchi yuborgandan keyin mahalliy model xizmatiga uzatiladi.
+AI Usta haqiqiy javoblarni Ollama xizmatidagi modeldan oladi. `ollama pull qwen2.5:7b` orqali modelni oling va backend muhitida `OLLAMA_MODEL=qwen2.5:7b` ni belgilang. Chat odatda `http://127.0.0.1:11434` ga ulanadi. Ollama boshqa serverda ishlasa, backendda `OLLAMA_BASE_URL` ni sozlang. Backendni qayta ishga tushiring. Model topilmasa, serverga ulanish uzilsa yoki so‘rov vaqti tugasa, chat tegishli xabarni ko‘rsatadi.
+
+Mahalliy llama.cpp serveridan foydalanish uchun `ASSISTANT_LLAMA_CPP_URL=http://127.0.0.1:8081` va `ASSISTANT_LLAMA_CPP_MODEL` ga `llama-server` dasturida tanlangan model taxallusini yozing. Bu ulanish shu kompyuterda ishlayotgan serverga yo‘naltiriladi. Llama.cpp manzili kiritilsa, chat Ollama o‘rniga uni ishlatadi.
+
+Yangilangan `backend/schema.sql` sxemasini ishlayotgan bazaga qo‘llang. Suhbat tarixi hisobga bog‘lanadi. Tarixdan suhbatni tanlab davom ettirish yoki o‘chirish mumkin. Mehmonlarga chat kerak bo‘lsa, backendda `ASSISTANT_ALLOW_GUEST=1` ni belgilang. Mehmon suhbatlari server bazasiga yozilmaydi. Ommaviy ulanishda bu sozlamani yoqishdan oldin model resurslarini hisobga oling.
+
+Brauzerda o‘zbekcha nutq xizmati mavjud bo‘lmasa, serverda `AZURE_SPEECH_KEY` va `AZURE_SPEECH_REGION` ni sozlab, Azure Speech xizmatidan foydalanish mumkin. Kalit backenddagi mahalliy `.env` fayliga yoziladi. Azure Speech xizmatiga yuborilgan yozuv `uz-UZ` da matnga aylanadi. Ovozli javob uchun `uz-UZ-MadinaNeural` ishlatiladi. Mikrofon uchun HTTPS yoki localhost va brauzerning mikrofonga ruxsati kerak. Azure sozlanmaganda matnli chat alohida ishlaydi.
 
 ## Qurilish materiallari modelini o‘qitish
 

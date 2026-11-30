@@ -1,0 +1,163 @@
+:global(.home-active) .sidebar:global(.sidebar) {
+  gap: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #542676 transparent;
+  padding: 28px 14px 18px;
+  border-color: #a832ff36;
+  background: radial-gradient(ellipse at 0 0, #361053 0%, transparent 42%), linear-gradient(172deg, #110925, #0c071d);
+  box-shadow: 12px 0 34px #06021236;
+}
+
+.sidebar > :global(.brand) {
+  flex: 0 0 auto;
+  padding-inline: 7px;
+  color: #fff;
+}
+
+.sidebar :global(.brand) b {
+  color: #ffc52d;
+}
+
+.sidebar :global(.brand) small {
+  color: #cec5e0;
+}
+
+.sidebar :global(.brand-mark) {
+  background: linear-gradient(140deg, #4a2662, #1e1238);
+  border-color: #d89d605e;
+  box-shadow: 0 0 18px #a832ff33;
+  color: #ffcd57;
+}
+
+.sidebar > :global(.nav-label) {
+  margin: 30px 10px 10px;
+  color: #baabcf;
+}
+
+.sidebar nav {
+  gap: 5px;
+  margin-block-end: 22px;
+}
+
+.sidebar :global(.nav) {
+  position: relative;
+  min-height: 45px;
+  padding: 0.65rem 0.72rem;
+  border-radius: 12px;
+  color: #cec5e0;
+  transition: color 220ms ease, background-color 220ms ease, border-color 220ms ease, transform 220ms ease;
+}
+
+.sidebar :global(.nav) svg {
+  flex-shrink: 0;
+  color: #d1a6ff;
+}
+
+.sidebar :global(.nav.active) {
+  color: #fff;
+  font-weight: 750;
+  border-color: #e78aff86;
+  background: linear-gradient(102deg, #9f463b, #6b268f 58%, #4c1987);
+  box-shadow: 0 0 17px #a832ff40, inset 0 1px 0 #ffcc6645;
+}
+
+.sidebar :global(.nav.active) svg {
+  color: #fff;
+}
+
+.sidebar :global(.nav[hidden]) {
+  display: none;
+}
+
+.premium {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-block-start: auto;
+  border: 1px solid #ffc52d64;
+  border-radius: 18px;
+  padding: 13px;
+  background: radial-gradient(ellipse at 10% 0, #a86b343d, transparent 75%), linear-gradient(145deg, #382052, #1b0e36);
+  box-shadow: inset 0 1px 0 #ffcf6f22, 0 8px 28px #16062688;
+}
+
+.crown {
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+  border: 1px solid #ffc52d65;
+  border-radius: 10px;
+  color: #ffd36e;
+  background: #ffc52d18;
+  box-shadow: 0 0 15px #ffc52d22;
+}
+
+.premium strong {
+  color: #ffdf90;
+  font-size: .87rem;
+}
+
+.premium p {
+  color: #cec5e0;
+  font-size: .75rem;
+  line-height: 1.4;
+}
+
+.premium small {
+  color: #baaacb;
+  font-size: .68rem;
+}
+
+@media (hover: hover) {
+  .sidebar :global(.nav):hover {
+    color: #fff;
+    border-color: #a832ff62;
+    background-color: #30184e;
+    transform: translateX(2px);
+  }
+
+  .sidebar :global(.nav.active):hover {
+    border-color: #ffd36e;
+  }
+}
+
+@media (max-width: 800px) {
+  :global(.home-active) .sidebar:global(.sidebar) {
+    display: flex;
+    padding-block-start: 23px;
+    padding-block-end: max(20px, env(safe-area-inset-bottom));
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 240ms ease, visibility 240ms;
+  }
+
+  :global(.home-active) .sidebar:global(.sidebar.visible) {
+    visibility: visible;
+    transform: translateX(0);
+  }
+
+  .sidebar > :global(.nav-label) {
+    margin-block-start: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar:global(.sidebar), .sidebar :global(.nav) {
+    transition: none;
+  }
+
+  .sidebar :global(.nav):hover {
+    transform: none;
+  }
+}
+
+@media print {
+  .sidebar:global(.sidebar) {
+    display: none;
+  }
+}

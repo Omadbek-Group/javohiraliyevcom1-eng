@@ -29,10 +29,12 @@
     "**/*.tsx",
     "**/*.mts",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next-web/types/**/*.ts",
+    ".next-web/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules", "ustapro-studio"
+    "node_modules",
+    "ustapro-studio"
   ]
 }
-

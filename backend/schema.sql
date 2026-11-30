@@ -113,3 +113,15 @@ CREATE TABLE IF NOT EXISTS wages (
     processed_by bigint REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS wages_user ON wages(user_id);
+
+CREATE TABLE IF NOT EXISTS assistant_conversations (
+    user_id bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    id uuid NOT NULL,
+    title text NOT NULL,
+    messages jsonb NOT NULL,
+    revision integer NOT NULL DEFAULT 1,
+    last_request_id uuid,
+    updated timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY(user_id,id)
+);
+CREATE INDEX IF NOT EXISTS assistant_conversations_updated ON assistant_conversations(user_id,updated DESC);

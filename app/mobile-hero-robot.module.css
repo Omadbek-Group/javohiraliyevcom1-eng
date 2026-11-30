@@ -1,0 +1,137 @@
+.figure {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 549 / 1000;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 5px 7px #080416a3);
+}
+
+.fallback {
+  position: absolute;
+  top: 26%;
+  left: 17%;
+  width: 66%;
+  height: auto;
+  color: #c3a5ff;
+}
+
+.body, .arm, .head, .hologram, .sparkles {
+  transform-box: view-box;
+}
+
+.body {
+  transform-origin: 50% 100%;
+  animation: breathe 5.6s ease-in-out infinite;
+}
+
+.head {
+  transform-origin: 51% 31%;
+  animation: look 10.4s ease-in-out infinite;
+}
+
+.arm { transform-origin: 29% 38%; }
+.wave, .lids, .happyEyes, .hologram, .sparkles { opacity: 0; }
+
+.figure[data-wave-ready='true'] .arm {
+  animation: salute 2.45s ease-in-out .15s both;
+}
+
+.figure[data-wave-ready='true'] .armRest {
+  animation: thumbs 2.45s linear .15s both;
+}
+
+.figure[data-wave-ready='true'] .wave {
+  animation: palm 2.45s linear .15s both;
+}
+
+.figure[data-wave-ready='false'] .arm {
+  animation: acknowledge 1.24s ease-in-out .2s both;
+}
+
+.lids { animation: blink 6.8s ease-in-out 1.7s infinite; }
+.happyEyes { animation: smile 10.4s ease-in-out infinite; }
+
+.hologram {
+  transform-origin: 80% 34%;
+  animation: project 11.6s ease-in-out .7s infinite;
+  filter: drop-shadow(0 0 6px #3ecbffad);
+}
+
+.sparkles { animation: drift 5.8s ease-in-out infinite; }
+
+.figure[data-motion-active='false'] .canvas * {
+  animation-play-state: paused;
+}
+
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.012, 1.023); }
+}
+
+@keyframes look {
+  0%, 23%, 100% { transform: none; }
+  39%, 45% { transform: translateX(-9px) rotate(-2.1deg) scaleX(.968); }
+  70%, 78% { transform: translateX(8px) rotate(2deg) scaleX(.966); }
+}
+
+@keyframes salute {
+  0%, 100% { transform: none; }
+  19% { transform: translateY(-9px) rotate(-9deg); }
+  35% { transform: translateY(-12px) rotate(4deg); }
+  50% { transform: translateY(-9px) rotate(-8deg); }
+  65% { transform: translateY(-11px) rotate(3deg); }
+  83% { transform: translateY(-4px) rotate(-4deg); }
+  93% { transform: translateY(-9px) rotate(-2deg); }
+}
+
+@keyframes acknowledge {
+  0%, 100% { transform: none; }
+  42% { transform: translateY(-8px) rotate(-6deg); }
+  66% { transform: translateY(-6px) rotate(2deg); }
+}
+
+@keyframes thumbs {
+  0%, 7%, 87%, 100% { opacity: 1; }
+  12%, 82% { opacity: 0; }
+}
+
+@keyframes palm {
+  0%, 7%, 87%, 100% { opacity: 0; }
+  12%, 82% { opacity: 1; }
+}
+
+@keyframes blink {
+  0%, 41%, 45%, 100% { opacity: 0; }
+  42.2%, 43.2% { opacity: 1; }
+}
+
+@keyframes smile {
+  0%, 11%, 23%, 100% { opacity: 0; }
+  14%, 19% { opacity: 1; }
+}
+
+@keyframes project {
+  0%, 9%, 63%, 100% { opacity: 0; transform: translateY(13px) scale(.84); }
+  20%, 49% { opacity: 1; transform: translateY(-6px) scale(1); }
+  33% { opacity: .86; transform: translateY(-16px) scale(1.02); }
+}
+
+@keyframes drift {
+  0%, 100% { opacity: .12; transform: translate(0, 9px); }
+  55% { opacity: .62; transform: translate(12px, -20px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figure .canvas * { animation: none !important; }
+  .canvas { filter: none; }
+}
