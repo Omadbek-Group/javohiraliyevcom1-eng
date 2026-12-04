@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- USTA360 mark (house + 360° orbit) inside the 66dp adaptive-icon safe zone. Source: public/app-icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.25"
+        android:scaleY="1.25"
+        android:translateX="24"
+        android:translateY="23">
+        <path
+            android:pathData="M12.5,22.5 L24,12.5 L35.5,22.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M16,20.2 V33.5 H32 V20.2"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M22.6,25.6 h2.8 a1.2,1.2 0 0 1 1.2,1.2 v5.5 a1.2,1.2 0 0 1 -1.2,1.2 h-2.8 a1.2,1.2 0 0 1 -1.2,-1.2 v-5.5 a1.2,1.2 0 0 1 1.2,-1.2 z"
+            android:fillColor="#F26A1B" />
+        <path
+            android:pathData="M11.8,26 A19,6.5 0 1 0 36.2,26"
+            android:strokeColor="#F26A1B"
+            android:strokeWidth="3"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M40.3,24.2 L36.2,26 L38.7,29.7"
+            android:strokeColor="#F26A1B"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

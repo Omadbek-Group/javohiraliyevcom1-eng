@@ -1,0 +1,37 @@
+# deps / builds
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# android build outputs
+android/app/build/
+android/build/
+android/.gradle/
+android/.idea/
+android/local.properties
+android/app/release/
+android/capacitor-cordova-android-plugins/build/
+*.apk
+*.aab
+
+# signing
+*.keystore
+*.jks
+keystore.properties
+
+# backend
+backend/.venv/
+backend/.env
+backend/storage/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# misc
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.local

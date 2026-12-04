@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- USTA360 brand (mirrors src/core/theme/tokens.css) -->
+    <color name="usta_navy">#13233F</color>
+    <color name="usta_orange">#F26A1B</color>
+    <color name="usta_bg_light">#F5F6F8</color>
+    <color name="colorPrimary">#13233F</color>
+    <color name="colorPrimaryDark">#13233F</color>
+    <color name="colorAccent">#F26A1B</color>
+</resources>
