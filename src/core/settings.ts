@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
   graphics: 'auto',
   offlineMode: false,
   haptics: true,
-  serverUrl: '',
+  serverUrl: import.meta.env.VITE_SERVER_URL ?? '', // baked into the APK at build time
   role: null,
   onboardingDone: false,
 };
@@ -62,7 +62,7 @@ export function sanitizeSettings(raw: unknown, d: Settings = DEFAULT_SETTINGS): 
     graphics: oneOf(r.graphics, ['auto', 'low', 'medium', 'high'] as const, d.graphics),
     offlineMode: bool(r.offlineMode, d.offlineMode),
     haptics: bool(r.haptics, d.haptics),
-    serverUrl: typeof r.serverUrl === 'string' ? r.serverUrl.trim() : d.serverUrl,
+    serverUrl: (typeof r.serverUrl === 'string' && r.serverUrl.trim()) || d.serverUrl,
     role: r.role == null ? null : oneOf(r.role, USER_ROLES, d.role ?? 'homeowner'),
     onboardingDone: bool(r.onboardingDone, d.onboardingDone),
   };

@@ -1,5 +1,6 @@
 """AI Remont image editing. One real adapter (OpenAI Images edit API via httpx); add others to PROVIDERS."""
 
+import asyncio
 import base64
 import logging
 from collections.abc import Awaitable, Callable
@@ -8,7 +9,7 @@ import httpx
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from ..config import BACKEND_DIR, get_settings
-from . import errors
+from . import errors, gemini
 from .errors import AiError
 from .schemas import RemontResponse, RemontStyle, RemontVariant
 
@@ -33,7 +34,7 @@ class ImageSettings(BaseSettings):
     """IMAGE_PROVIDER / IMAGE_MODEL from backend/.env (IMAGE_API_URL / IMAGE_API_KEY come from core config)."""
 
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
-    image_provider: str = "openai"
+    image_provider: str = ""  # empty: "openai" when IMAGE_API_URL is set, else free "gemini"
     image_model: str = ""
 
 
@@ -84,17 +85,42 @@ async def _openai_edit(image: bytes, mime: str, prompt: str, n: int, client: htt
     return variants
 
 
+async def _gemini_one(image: bytes, mime: str, prompt: str, client: httpx.AsyncClient) -> RemontVariant:
+    body = {
+        "contents": [{"role": "user", "parts": [
+            {"text": prompt},
+            {"inline_data": {"mime_type": mime, "data": base64.b64encode(image).decode()}},
+        ]}],
+        "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]},
+    }
+    model = ImageSettings().image_model.strip() or gemini.IMAGE_MODEL
+    parts = await gemini.generate(model, body, client, TIMEOUT_S)
+    for part in parts:
+        blob = part.get("inlineData") or part.get("inline_data")
+        if blob and blob.get("data"):
+            return RemontVariant(mime=blob.get("mimeType") or blob.get("mime_type") or "image/png", data_base64=blob["data"])
+    raise AiError(502, errors.UPSTREAM, "gemini returned no image")
+
+
+async def _gemini_edit(image: bytes, mime: str, prompt: str, n: int, client: httpx.AsyncClient) -> list[RemontVariant]:
+    # Gemini returns one image per call, so variants are separate requests.
+    return list(await asyncio.gather(*(_gemini_one(image, mime, prompt, client) for _ in range(n))))
+
+
 Adapter = Callable[[bytes, str, str, int, httpx.AsyncClient], Awaitable[list[RemontVariant]]]
-PROVIDERS: dict[str, Adapter] = {"openai": _openai_edit}
+PROVIDERS: dict[str, Adapter] = {"openai": _openai_edit, "gemini": _gemini_edit}
 
 
 def provider_name() -> str:
-    return ImageSettings().image_provider.strip().lower() or "openai"
+    chosen = ImageSettings().image_provider.strip().lower()
+    return chosen or ("openai" if get_settings().image_api_url else "gemini")
 
 
 def is_configured() -> bool:
-    s = get_settings()
-    return bool(s.image_api_url and s.image_api_key) and provider_name() in PROVIDERS
+    s, name = get_settings(), provider_name()
+    if name == "gemini":
+        return gemini.is_configured()
+    return bool(s.image_api_url and s.image_api_key) and name in PROVIDERS
 
 
 async def redesign(

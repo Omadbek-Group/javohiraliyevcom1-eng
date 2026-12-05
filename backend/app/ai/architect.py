@@ -5,10 +5,11 @@ import json
 import logging
 
 import anthropic
+import httpx
 from pydantic import ValidationError
 
 from ..config import get_settings
-from . import errors
+from . import errors, gemini
 from .errors import AiError
 from .layout import concept_issues, snap_concept
 from .schemas import ArchitectRequest, ArchitectResponse, Concept, ConceptSet, concept_set_schema
@@ -116,6 +117,23 @@ async def _call(client: anthropic.AsyncAnthropic, req: ArchitectRequest, prompt:
     return "".join(b.text for b in final.content if b.type == "text")
 
 
+async def _call_gemini(req: ArchitectRequest, prompt: str) -> str:
+    system = SYSTEM_PROMPT.replace("{language}", LANG_NAMES[req.language])
+    schema = json.dumps(concept_set_schema())
+    body = {
+        "systemInstruction": {"parts": [{"text": f"{system}\n\nReturn ONLY JSON matching this JSON Schema:\n{schema}"}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": MAX_TOKENS},
+    }
+    async with httpx.AsyncClient() as client:
+        parts = await gemini.generate(gemini.text_model(), body, client, TIMEOUT_S)
+    return "".join(p.get("text", "") for p in parts if not p.get("thought"))
+
+
+def is_configured() -> bool:
+    return bool(get_settings().anthropic_api_key) or gemini.is_configured()
+
+
 def _evaluate(raw: str, req: ArchitectRequest) -> tuple[list[Concept], list[str]]:
     """Valid concepts plus a list of problems (prefixed by concept index)."""
     try:
@@ -136,20 +154,24 @@ def _evaluate(raw: str, req: ArchitectRequest) -> tuple[list[Concept], list[str]
 
 
 async def generate(req: ArchitectRequest, client: anthropic.AsyncAnthropic | None = None) -> ArchitectResponse:
-    settings = get_settings()
-    if not settings.anthropic_api_key:
+    if not is_configured():
         raise AiError(503, errors.NOT_CONFIGURED)
-    client = client or make_client()
-    raw = await _call(client, req, _user_prompt(req))
+    # Anthropic when its key is set (and in tests via `client`), otherwise the free Gemini tier.
+    use_gemini = client is None and not get_settings().anthropic_api_key
+
+    async def call(prompt: str) -> str:
+        return await (_call_gemini(req, prompt) if use_gemini else _call(client or make_client(), req, prompt))
+
+    raw = await call(_user_prompt(req))
     valid, problems = _evaluate(raw, req)
     repaired = False
     if problems:
         repaired = True
         log.info("architect: repairing %d problem(s)", len(problems))
         previous = raw if raw.strip() else json.dumps({"concepts": []})
-        raw = await _call(client, req, _repair_prompt(req, previous, problems))
+        raw = await call(_repair_prompt(req, previous, problems))
         fixed, problems = _evaluate(raw, req)
         valid = fixed if len(fixed) >= len(valid) else valid
     if not valid:
         raise AiError(502, errors.INVALID_OUTPUT, "; ".join(problems[:5]))
-    return ArchitectResponse(concepts=valid, model=model_id(), repaired=repaired)
+    return ArchitectResponse(concepts=valid, model=gemini.text_model() if use_gemini else model_id(), repaired=repaired)

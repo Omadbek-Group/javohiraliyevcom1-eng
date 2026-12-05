@@ -19,6 +19,9 @@ class Settings(BaseSettings):
 
     anthropic_api_key: str = ""
     anthropic_model: str = ""
+    # Free alternative: Google Gemini (aistudio.google.com). Used for AI Architect and AI Remont when set.
+    gemini_api_key: str = ""
+    gemini_model: str = ""
 
     image_api_url: str = ""
     image_api_key: str = ""
@@ -50,8 +53,8 @@ class Settings(BaseSettings):
     def integrations(self) -> dict[str, dict[str, object]]:
         """Which integrations are configured — booleans only, never values."""
         return {
-            "ai_text": {"configured": bool(self.anthropic_api_key and self.anthropic_model)},
-            "ai_image": {"configured": bool(self.image_api_url and self.image_api_key)},
+            "ai_text": {"configured": bool((self.anthropic_api_key and self.anthropic_model) or self.gemini_api_key)},
+            "ai_image": {"configured": bool((self.image_api_url and self.image_api_key) or self.gemini_api_key)},
             "scan_local": {"configured": True, "detail": "opencv"},
             "scan_gpu": {"configured": bool(self.scan_gpu_worker_url)},
             "auth": {"configured": len(self.auth_secret) >= 32},

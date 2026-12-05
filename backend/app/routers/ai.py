@@ -46,12 +46,12 @@ def _http(e: AiError) -> HTTPException:
 @router.get("/status")
 def status() -> dict[str, object]:
     """Which AI features are configured (booleans only)."""
-    return {"module": "ai", "architect": bool(get_settings().anthropic_api_key), "remont": images.is_configured()}
+    return {"module": "ai", "architect": architect.is_configured(), "remont": images.is_configured()}
 
 
 @router.post("/architect", response_model=ArchitectResponse)
 async def create_architect(body: ArchitectRequest, request: Request) -> ArchitectResponse:
-    if not get_settings().anthropic_api_key:
+    if not architect.is_configured():
         raise HTTPException(503, detail=errors.NOT_CONFIGURED)
     _limit(architect_limiter, request)
     try:
