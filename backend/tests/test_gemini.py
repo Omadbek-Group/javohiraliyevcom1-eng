@@ -50,7 +50,7 @@ def test_cloudflare_redesign_returns_png(monkeypatch):
 
     def handler(req: httpx.Request) -> httpx.Response:
         seen.append(req)
-        return httpx.Response(200, content=b"\x89PNG", headers={"content-type": "image/png"})
+        return httpx.Response(200, json={"result": {"image": "iVBORw0K"}, "success": True})
 
     async def run():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
@@ -58,6 +58,8 @@ def test_cloudflare_redesign_returns_png(monkeypatch):
 
     out = asyncio.run(run())
     assert out.provider == "cloudflare" and out.variants[0].mime == "image/png"
+    assert b"input_image_0" in seen[0].content
+    assert b"input_image_0" in seen[0].content and b'name="width"' in seen[0].content
     assert "/accounts/acc/ai/run/" in str(seen[0].url) and seen[0].headers["authorization"] == "Bearer t"
     get_settings.cache_clear()
 
@@ -74,7 +76,7 @@ def test_cloudflare_falls_back_when_model_not_allowed(monkeypatch):
         urls.append(str(req.url))
         if len(urls) == 1:
             return httpx.Response(403, json={"errors": [{"code": 5018}]})
-        return httpx.Response(200, content=b"\x89PNG", headers={"content-type": "image/png"})
+        return httpx.Response(200, json={"result": {"image": "iVBORw0K"}, "success": True})
 
     async def run():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
