@@ -2,7 +2,7 @@
 
 All values here are in reconstruction units; result.py applies the user's scale reference.
 Limitations (documented in docs/SCAN.md): the polygon is the convex intersection of the bounding wall
-half-planes, so L-shaped rooms are approximated by their convex hull; openings are not detected.
+half-planes, so L-shaped rooms are approximated by their convex hull; doorways and windows are found as see-through wall holes (openings.py).
 """
 
 from collections.abc import Callable
@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 
 from .errors import INSUFFICIENT_GEOMETRY, PipelineError
+from .openings import detect_openings
 from .planes import Plane, extract_planes
 
 COS_PARALLEL = float(np.cos(np.radians(15)))  # plane normal within 15° of up → horizontal plane
@@ -329,6 +330,7 @@ def build_room(
         "points": len(pts),
         "preview": np.round(preview, 5).tolist(),
         "colors": surface_colors(cloud, heights, floor, ceiling, flat, band, poly),
+        "openings": detect_openings(flat, heights, floor, ceiling, poly, ref, thr, cam_h),
     }
 
 

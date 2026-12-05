@@ -65,7 +65,7 @@ def test_capabilities_report_missing_engine(client: TestClient) -> None:
     body = client.get("/api/scan/capabilities").json()
     assert body["engine"] == {"available": False, "name": "colmap", "reason": "path_not_found", "gpu": False, "dense": False}
     assert body["limits"]["chunkBytes"] == MB and body["limits"]["maxVideoBytes"] == 50 * MB
-    assert body["stages"][3] == "reconstruct" and body["openingsDetection"] is False
+    assert body["stages"][3] == "reconstruct" and body["openingsDetection"] is True
 
 
 @pytest.mark.parametrize(

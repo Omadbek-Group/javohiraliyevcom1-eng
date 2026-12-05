@@ -82,7 +82,7 @@ def test_scaling_with_each_reference_kind(kind: str, meters: float) -> None:
     assert dims["width"] == pytest.approx(4.0, rel=0.04)
     assert dims["height"] == pytest.approx(2.7, rel=0.04)
     assert result["area"] == pytest.approx(20.0, rel=0.06)
-    assert result["openings"] == [] and result["openingsDetected"] is False
+    assert result["openings"] == [] and result["openingsDetected"] is True
     assert result["unknownRegions"] == [] and result["warnings"] == []
     xs = [p["x"] for p in result["polygon"]]
     assert abs(max(xs) + min(xs)) < 1e-6  # centred on the origin
@@ -120,3 +120,27 @@ def test_surface_colors_come_from_the_points() -> None:
 def test_no_colors_without_point_colors() -> None:
     rec = box_room(units_per_meter=1.0, noise_m=0.005)
     assert analyze_room(rec.points, rec.camera_centers, rec.camera_down)["colors"] is None
+
+
+def test_open_door_and_window_are_detected_from_what_is_seen_behind_them() -> None:
+    room = box_room(holes={"y0": [(1.5, 0.9, -1.0, 2.1)], "x1": [(2.0, 1.2, 0.9, 2.1)]})
+    g = analyze_room(room.points, room.camera_centers, room.camera_down, colors=room.colors)
+    result, _ = scale_geometry(g, {"kind": "ceiling_height", "meters": 2.7}, "known_length")
+    found = sorted(result["openings"], key=lambda o: o["kind"])
+    assert [o["kind"] for o in found] == ["door", "window"]
+    door, window = found
+    walls = result["walls"]
+    assert walls[door["edgeIndex"]]["length"] == pytest.approx(5.0, rel=0.05)
+    assert min(door["offset"], 5.0 - door["offset"]) == pytest.approx(1.5, abs=0.2)
+    assert door["width"] == pytest.approx(0.9, abs=0.2) and door["height"] == pytest.approx(2.1, abs=0.2)
+    assert door["sillHeight"] == 0.0
+    assert walls[window["edgeIndex"]]["length"] == pytest.approx(4.0, rel=0.05)
+    assert window["offset"] == pytest.approx(2.0, abs=0.2)
+    assert window["width"] == pytest.approx(1.2, abs=0.2) and window["height"] == pytest.approx(1.2, abs=0.2)
+    assert window["sillHeight"] == pytest.approx(0.9, abs=0.2)
+    assert all(0.4 <= o["confidence"] <= 0.9 for o in found)
+
+
+def test_hole_with_nothing_behind_it_is_not_an_opening() -> None:
+    assert _analyze(holes={"y0": [(1.5, 0.9, -1.0, 2.1)]}, see_through=False)["openings"] == []
+    assert _analyze()["openings"] == []

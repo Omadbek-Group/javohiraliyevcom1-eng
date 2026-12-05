@@ -15,6 +15,11 @@ def _rotation(seed: int) -> np.ndarray:
 
 
 WALL_RGB = (200, 170, 150)
+EYE_M = 1.5  # synthetic camera height
+BEHIND_M = 1.5  # distance from a holed wall to the surface seen through it
+
+# hole = (center along the wall from its origin, width, bottom, top), meters
+Hole = tuple[float, float, float, float]
 SURFACE_RGB = {"floor": (120, 80, 40), "ceiling": (240, 240, 235)}
 
 
@@ -28,6 +33,8 @@ def box_room(
     missing_wall: str | None = None,
     per_m2: int = 220,
     seed: int = 3,
+    holes: dict[str, list[Hole]] | None = None,
+    see_through: bool = True,
 ) -> Reconstruction:
     """Points on floor, ceiling and the four walls of a length × width × height room, expressed in an
     arbitrary rotated + scaled frame (like a COLMAP model). Walls: 'x0', 'x1', 'y0', 'y1'."""
@@ -47,6 +54,28 @@ def box_room(
         "y0": patch((0, 0, 0), (length, 0, 0), (0, 0, height)),
         "y1": patch((0, width, 0), (length, 0, 0), (0, 0, height)),
     }
+    frames = {  # wall: (origin, along, outward normal) in plan
+        "x0": ((0, 0), (0, 1), (-1, 0)), "x1": ((length, 0), (0, 1), (1, 0)),
+        "y0": ((0, 0), (1, 0), (0, -1)), "y1": ((0, width), (1, 0), (0, 1)),
+    }
+    eye = np.array([length / 2, width / 2, EYE_M])
+    for wall, cut in (holes or {}).items():
+        o, u, n = (np.array(v, dtype=float) for v in frames[wall])
+        span = 2 * max(length, width)
+
+        def inside(along: np.ndarray, z: np.ndarray) -> np.ndarray:
+            return np.any([(abs(along - c) < w / 2) & (z > lo) & (z < hi) for c, w, lo, hi in cut], axis=0)
+
+        pts = surfaces[wall]
+        surfaces[wall] = pts[~inside((pts[:, :2] - o) @ u, pts[:, 2])]
+        # far surface behind the wall; keep what the eye sees through the holes
+        a, z = rng.random(int(per_m2 * 4 * span * height)) * 2 * span - span / 2, rng.random(int(per_m2 * 4 * span * height)) * 3 * height - height
+        far = np.column_stack([o + np.outer(a, u) + BEHIND_M * n, z])
+        ed = (eye[:2] - o) @ n
+        s = -ed / (BEHIND_M - ed)
+        hit = eye + (far - eye) * s
+        if see_through:
+            surfaces[f"behind_{wall}"] = far[inside((hit[:, :2] - o) @ u, hit[:, 2])]
     kept = [k for k in surfaces if k != missing_wall]
     pts = np.concatenate([surfaces[k] for k in kept])
     pts = pts + rng.normal(scale=noise_m, size=pts.shape)
