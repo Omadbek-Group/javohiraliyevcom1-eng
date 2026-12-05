@@ -10,48 +10,14 @@ import { Button, Notice, NumberField, Screen, toast } from '../../core/ui';
 import { validateNumber, validationMessage } from '../../core/validation';
 import { houseFromRoomScan } from '../studio/convert';
 import { scanI18n } from './i18n';
-import { averageRay, cameraRay, ceilingHeight, floorPoint, roomFromCorners, type Vec3 } from './quick';
+import { ceilingHeight, floorPoint, roomFromCorners, roomFromWalls, type WallDistances } from './quick';
+import { useCameraRay } from './useCameraRay';
 import './quick.css';
 
-const SMOOTH_SAMPLES = 8;
-const LIVE_REFRESH_MS = 100;
-const SENSOR_WAIT_MS = 2500;
 const DEFAULT_CEILING_M = 2.7;
 const CEILING_RANGE_M = { min: 1.8, max: 6 } as const;
 const PLAN_PX = 180;
-
-type SensorState = 'waiting' | 'ok' | 'none';
-
-/**
- * Smoothed camera ray from DeviceOrientation. Locks to the first event type that delivers angles, so every corner
- * of one scan shares the same heading reference (relative gyro vs. compass-based absolute).
- */
-function useCameraRay(active: boolean): { live: Vec3 | null; sensors: SensorState; read: () => Vec3 | null } {
-  const samples = useRef<Vec3[]>([]);
-  const [live, setLive] = useState<Vec3 | null>(null);
-  const [sensors, setSensors] = useState<SensorState>('waiting');
-  useEffect(() => {
-    if (!active) return;
-    let source: string | null = null;
-    const onEvent = (e: DeviceOrientationEvent) => {
-      if (e.alpha === null || e.beta === null || e.gamma === null) return;
-      source ??= e.type;
-      if (e.type !== source) return;
-      samples.current = [...samples.current.slice(1 - SMOOTH_SAMPLES), cameraRay(e.alpha, e.beta, e.gamma)];
-    };
-    const events = ['deviceorientation', 'deviceorientationabsolute'] as const;
-    events.forEach((n) => window.addEventListener(n, onEvent as EventListener));
-    const tick = setInterval(() => setLive(averageRay(samples.current)), LIVE_REFRESH_MS);
-    const giveUp = setTimeout(() => setSensors(samples.current.length ? 'ok' : 'none'), SENSOR_WAIT_MS);
-    return () => {
-      events.forEach((n) => window.removeEventListener(n, onEvent as EventListener));
-      clearInterval(tick);
-      clearTimeout(giveUp);
-      samples.current = [];
-    };
-  }, [active]);
-  return { live, sensors: live ? 'ok' : sensors, read: () => averageRay(samples.current) };
-}
+const WALL_COUNT = 4;
 
 /** Back-camera preview; reports failure once. */
 function useCamera(video: RefObject<HTMLVideoElement | null>, active: boolean, onFail: () => void): void {
@@ -120,6 +86,29 @@ function Setup({ raw, onChange, error, onStart }: SetupProps) {
   );
 }
 
+interface ScanReadoutProps {
+  plan: Vec2[];
+  live: Vec2 | null;
+  count: string;
+  ceiling: number;
+}
+
+function ScanReadout({ plan, live, count, ceiling }: ScanReadoutProps) {
+  const t = useT(scanI18n);
+  const f = useFormat();
+  const area = plan.length > 2 ? polygonArea(plan) : 0;
+  return (
+    <div className="qscan__info">
+      <MiniPlan corners={plan} live={live} />
+      <div className="stack stack--sm text-body">
+        <span>{count}</span>
+        {area > 0 && <span>{t('quick.area', { a: f.number(area, 2) })}</span>}
+        <span>{t('quick.height', { h: f.number(ceiling, 2) })}</span>
+      </div>
+    </div>
+  );
+}
+
 export function QuickScanScreen() {
   const t = useT(scanI18n);
   const tc = useT(common);
@@ -127,43 +116,53 @@ export function QuickScanScreen() {
   const video = useRef<HTMLVideoElement>(null);
   const [raw, setRaw] = useState('1,4');
   const [scanning, setScanning] = useState(false);
-  const [mode, setMode] = useState<'corners' | 'ceiling'>('corners');
+  const [mode, setMode] = useState<'floor' | 'ceiling'>('floor');
   const [corners, setCorners] = useState<Vec2[]>([]);
+  const [walls, setWalls] = useState<number[]>([]);
   const [ceiling, setCeiling] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const { live, sensors, read } = useCameraRay(scanning);
+  const { live, sensors, heading, read } = useCameraRay(scanning);
   useCamera(video, scanning, () => {
     toast.error(t('quick.noCamera'));
     setScanning(false);
   });
 
+  const tiltOnly = !heading;
   const parsed = validateNumber(raw, { min: 0.5, max: 2.5 });
   const h = parsed.ok ? parsed.value : 0;
-  const liveFloor = live && mode === 'corners' ? floorPoint(live, h) : null;
-  const liveCeiling = live && mode === 'ceiling' ? ceilingHeight(live, h, corners) : null;
-  const area = corners.length > 2 ? polygonArea(corners) : 0;
+  const wallsDone = walls.length === WALL_COUNT;
+  const wallRoom = wallsDone ? roomFromWalls(walls as unknown as WallDistances, ceiling ?? DEFAULT_CEILING_M) : null;
+  const plan = tiltOnly ? (wallRoom?.polygon ?? []) : corners;
+  // ceiling is measured above a marked corner, or above the first wall on tilt-only phones
+  const ceilingRefs: Vec2[] = tiltOnly ? (walls[0] ? [{ x: 0, y: walls[0] }] : []) : corners;
+  const liveFloor = live && mode === 'floor' ? floorPoint(live, h) : null;
+  const liveCeiling = live && mode === 'ceiling' ? ceilingHeight(live, h, ceilingRefs) : null;
+  const marked = tiltOnly ? walls.length : corners.length;
+  const canFinish = tiltOnly ? wallsDone : corners.length >= 3;
 
   const start = async () => {
     const p = await ensurePermission('camera');
     if (p === 'granted') setScanning(true);
     else if (p === 'denied') toast.error(permissionDeniedMessage());
   };
-  const addCorner = () => {
+  const markFloor = () => {
     const ray = read();
     const p = ray && floorPoint(ray, h);
-    if (p) setCorners((c) => [...c, p]);
-    else toast.info(t('quick.aimLower'));
+    if (!p) return toast.info(t('quick.aimLower'));
+    if (tiltOnly) setWalls((w) => (w.length < WALL_COUNT ? [...w, Math.hypot(p.x, p.y)] : w));
+    else setCorners((c) => [...c, p]);
   };
   const markCeiling = () => {
     const ray = read();
-    const value = ray && ceilingHeight(ray, h, corners);
+    const value = ray && ceilingHeight(ray, h, ceilingRefs);
     if (value === null) return toast.info(t('quick.aimHigher'));
     if (value < CEILING_RANGE_M.min || value > CEILING_RANGE_M.max) return toast.error(t('quick.badCeiling', { h: f.number(value, 2) }));
     setCeiling(value);
-    setMode('corners');
+    setMode('floor');
   };
+  const undo = () => (tiltOnly ? setWalls((w) => w.slice(0, -1)) : setCorners((c) => c.slice(0, -1)));
   const finish = async () => {
-    const room = roomFromCorners(corners, ceiling ?? DEFAULT_CEILING_M);
+    const room = tiltOnly ? wallRoom : roomFromCorners(corners, ceiling ?? DEFAULT_CEILING_M);
     if (!room) return toast.error(t('quick.tooSmall'));
     setBusy(true);
     try {
@@ -184,46 +183,47 @@ export function QuickScanScreen() {
       </Screen>
     );
 
-  const hint = mode === 'corners'
-    ? liveFloor ? t('quick.distance', { d: f.number(Math.hypot(liveFloor.x, liveFloor.y), 2) }) : t('quick.aimLower')
+  const step = tiltOnly && !wallsDone ? `${t(`quick.wall${walls.length + 1}` as 'quick.wall1')} · ` : '';
+  const hint = mode === 'floor'
+    ? liveFloor ? step + t('quick.distance', { d: f.number(Math.hypot(liveFloor.x, liveFloor.y), 2) }) : step + t('quick.aimLower')
     : liveCeiling !== null ? t('quick.height', { h: f.number(liveCeiling, 2) }) : t('quick.aimHigher');
+  const ready = sensors === 'ok';
 
   return (
     <Screen
       title={t('quick.title')}
       footer={
         <div className="stack stack--sm">
-          {mode === 'corners' ? (
-            <Button block icon="plus" onClick={addCorner} disabled={sensors !== 'ok'}>{t('quick.addCorner')}</Button>
+          {mode === 'floor' ? (
+            <Button block icon="plus" onClick={markFloor} disabled={!ready || (tiltOnly && wallsDone)}>{tiltOnly ? t('quick.markWall') : t('quick.addCorner')}</Button>
           ) : (
-            <Button block icon="ruler" onClick={markCeiling} disabled={sensors !== 'ok'}>{t('quick.markCeiling')}</Button>
+            <Button block icon="ruler" onClick={markCeiling} disabled={!ready}>{t('quick.markCeiling')}</Button>
           )}
           <div className="qscan__row">
-            <Button variant="outline" onClick={() => setCorners((c) => c.slice(0, -1))} disabled={corners.length === 0 || mode !== 'corners'}>{t('quick.undo')}</Button>
-            <Button variant="outline" onClick={() => setMode(mode === 'corners' ? 'ceiling' : 'corners')} disabled={corners.length === 0}>
-              {mode === 'corners' ? t('quick.measureCeiling') : t('quick.backToCorners')}
+            <Button variant="outline" onClick={undo} disabled={marked === 0 || mode !== 'floor'}>{t('quick.undo')}</Button>
+            <Button variant="outline" onClick={() => setMode(mode === 'floor' ? 'ceiling' : 'floor')} disabled={ceilingRefs.length === 0}>
+              {mode === 'floor' ? t('quick.measureCeiling') : t('quick.backToCorners')}
             </Button>
           </div>
-          <Button block variant="secondary" icon="cube" loading={busy} onClick={() => void finish()} disabled={corners.length < 3}>{t('quick.finish')}</Button>
+          <Button block variant="secondary" icon="cube" loading={busy} onClick={() => void finish()} disabled={!canFinish}>{t('quick.finish')}</Button>
         </div>
       }
     >
       <div className="stack stack--sm">
         {sensors === 'none' && <Notice tone="danger">{t('quick.noSensors')}</Notice>}
-        {mode === 'ceiling' && <Notice icon="info">{t('quick.ceilingTip')}</Notice>}
+        {ready && tiltOnly && <Notice icon="info">{t('quick.tiltOnly')}</Notice>}
+        {mode === 'ceiling' && <Notice icon="info">{tiltOnly ? t('quick.ceilingTipWall') : t('quick.ceilingTip')}</Notice>}
         <div className="qscan__view">
           <video ref={video} className="qscan__video" autoPlay muted playsInline />
           <div className="qscan__cross" aria-hidden="true" />
           <div className="qscan__hint" role="status">{hint}</div>
         </div>
-        <div className="qscan__info">
-          <MiniPlan corners={corners} live={liveFloor} />
-          <div className="stack stack--sm text-body">
-            <span>{t('quick.corners', { n: corners.length })}</span>
-            {area > 0 && <span>{t('quick.area', { a: f.number(area, 2) })}</span>}
-            <span>{t('quick.height', { h: f.number(ceiling ?? DEFAULT_CEILING_M, 2) })}</span>
-          </div>
-        </div>
+        <ScanReadout
+          plan={plan}
+          live={tiltOnly ? null : liveFloor}
+          count={tiltOnly ? t('quick.walls', { n: walls.length }) : t('quick.corners', { n: corners.length })}
+          ceiling={ceiling ?? DEFAULT_CEILING_M}
+        />
       </div>
     </Screen>
   );

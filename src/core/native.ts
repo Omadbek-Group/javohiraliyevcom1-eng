@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { saveBlob, blobToBase64, type SavedFile } from './files';
 
 /**
@@ -49,6 +49,10 @@ interface UstaMeasurePlugin {
   startMeasure(options: { mode: MeasureMode; units: 'metric' | 'imperial' }): Promise<NativeMeasureResult>;
   /** Prompts Google Play Services for AR install/update when ar === 'needs_install'. */
   installArCore(): Promise<{ ar: ArSupport }>;
+  /** Starts native sensor fusion; "orientation" events carry the camera ray (x east, y north, z up). */
+  startOrientation(): Promise<{ source: string; heading: boolean }>;
+  stopOrientation(): Promise<void>;
+  addListener(event: 'orientation', cb: (ray: { x: number; y: number; z: number }) => void): Promise<PluginListenerHandle>;
 }
 
 interface UstaGalleryPlugin {
@@ -82,6 +86,26 @@ export async function startNativeMeasure(mode: MeasureMode, units: 'metric' | 'i
 }
 
 export const installArCore = (): Promise<{ ar: ArSupport }> => UstaMeasure.installArCore();
+
+export interface OrientationStream {
+  source: string;
+  /** False when only the accelerometer exists: tilt is known, the compass direction is not. */
+  heading: boolean;
+  stop: () => void;
+}
+
+/** Native camera-ray stream for the quick room scanner; null on web / old builds without the method. */
+export async function startNativeOrientation(onRay: (ray: { x: number; y: number; z: number }) => void): Promise<OrientationStream | null> {
+  if (!isNative() || !Capacitor.isPluginAvailable('UstaMeasure')) return null;
+  const handle = await UstaMeasure.addListener('orientation', onRay);
+  try {
+    const { source, heading } = await UstaMeasure.startOrientation();
+    return { source, heading, stop: () => void handle.remove().then(() => UstaMeasure.stopOrientation()) };
+  } catch {
+    void handle.remove();
+    return null;
+  }
+}
 
 /* ------------------------------------------------------------------ gallery */
 

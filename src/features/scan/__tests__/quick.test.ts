@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { polygonArea } from '../../../core/geometry';
-import { averageRay, cameraRay, ceilingHeight, floorPoint, roomFromCorners } from '../quick';
+import { averageRay, cameraRay, ceilingHeight, floorPoint, roomFromCorners, roomFromWalls } from '../quick';
 
 describe('quick room scan geometry', () => {
   it('upright phone looks horizontally, flat phone looks straight down', () => {
@@ -46,5 +46,11 @@ describe('quick room scan geometry', () => {
     expect(room && polygonArea(room.polygon)).toBeCloseTo(12);
     expect(room?.height).toBe(2.7);
     expect(roomFromCorners([{ x: 0, y: 0 }, { x: 0.5, y: 0 }, { x: 0, y: 0.5 }], 2.7)).toBeNull();
+  });
+
+  it('builds a rectangle from four wall distances (tilt-only phones)', () => {
+    const room = roomFromWalls([2, 1.5, 1, 2], 2.6);
+    expect(room && polygonArea(room.polygon)).toBeCloseTo(3.5 * 3);
+    expect(room?.polygon).toHaveLength(4);
   });
 });

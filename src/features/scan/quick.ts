@@ -70,3 +70,14 @@ export function roomFromCorners(corners: readonly Vec2[], height: number): RoomS
     scaleMethod: 'ar',
   };
 }
+
+/** Distances (m) from the phone to the base of the front, back, right and left walls. */
+export type WallDistances = readonly [front: number, back: number, right: number, left: number];
+
+/**
+ * Tilt-only phones (no gyroscope/compass) cannot tell directions apart, so the room is taken as a rectangle:
+ * the user faces each wall squarely in turn and aims at its base.
+ */
+export function roomFromWalls([front, back, right, left]: WallDistances, height: number): RoomScanResult | null {
+  return roomFromCorners([{ x: -left, y: -back }, { x: right, y: -back }, { x: right, y: front }, { x: -left, y: front }], height);
+}

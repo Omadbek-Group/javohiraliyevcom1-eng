@@ -4,7 +4,7 @@
   border-radius: var(--r-lg, 16px);
   background: #000;
   aspect-ratio: 3 / 4;
-  max-height: 52vh;
+  max-height: 42vh;
   width: 100%;
 }
 .qscan__video { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -34,7 +34,7 @@
   position: absolute;
   left: var(--s-3);
   right: var(--s-3);
-  bottom: var(--s-3);
+  top: var(--s-3);
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-pill);
   background: rgb(0 0 0 / 60%);

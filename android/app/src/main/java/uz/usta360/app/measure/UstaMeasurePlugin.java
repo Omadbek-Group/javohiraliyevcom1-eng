@@ -41,6 +41,38 @@ public class UstaMeasurePlugin extends Plugin {
     private static final long AVAILABILITY_RETRY_MS = 200;
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private OrientationStream orientation;
+
+    /** Streams "orientation" events {x, y, z} (camera ray, world frame) until stopOrientation. */
+    @PluginMethod
+    public void startOrientation(PluginCall call) {
+        if (orientation == null) {
+            orientation = new OrientationStream(getContext(), (x, y, z) -> {
+                JSObject ray = new JSObject();
+                ray.put("x", x);
+                ray.put("y", y);
+                ray.put("z", z);
+                notifyListeners("orientation", ray);
+            });
+        }
+        String source = orientation.start();
+        JSObject r = new JSObject();
+        r.put("source", source);
+        r.put("heading", OrientationStream.hasHeading(source));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void stopOrientation(PluginCall call) {
+        if (orientation != null) orientation.stop();
+        call.resolve();
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (orientation != null) orientation.stop();
+        super.handleOnDestroy();
+    }
 
     @PluginMethod
     public void isAvailable(PluginCall call) {
