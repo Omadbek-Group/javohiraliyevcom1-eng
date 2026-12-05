@@ -119,6 +119,8 @@ def scale_geometry(geometry: dict[str, Any], reference: dict[str, Any], method: 
         "area": round(abs(_shoelace(poly)), 4),
         "perimeter": round(total, 4),
         "walls": walls,
+        "edgeConfidence": [w["confidence"] for w in walls],  # app contract (RoomScanResult)
+        "scaleMethod": method,
         "confidence": round(sum(w["confidence"] * w["length"] for w in walls) / total, 3),
         "unknownRegions": _unknown_regions(poly, edges, min(STRIP_MAX_M, 0.15 * shorter)),
         "colors": geometry.get("colors"),

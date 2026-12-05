@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GRAPHICS_PRESETS } from '../../core/graphics';
-import { wallLength } from '../../core/geometry';
-import type { HouseModel } from '../../core/model';
+import { openingSpan, wallLength } from '../../core/geometry';
+import type { HouseModel, Opening } from '../../core/model';
 import type { GraphicsQuality } from '../../core/settings';
 
 export interface BuildOptions {
@@ -18,6 +18,36 @@ export interface BuildOptions {
   highlightUnknown?: boolean;
 }
 
+/** Solid wall rectangle in wall-local coordinates: along the wall from its start (a0..a1), up from the floor (y0..y1). */
+export interface WallPiece { a0: number; a1: number; y0: number; y1: number }
+
+const MIN_PIECE = 0.005;
+
+/** Splits a wall face into solid rectangles around its doors / windows (openings clamped to the wall). */
+export function wallPieces(length: number, height: number, openings: readonly Pick<Opening, 'offset' | 'width' | 'height' | 'sillHeight'>[]): WallPiece[] {
+  const holes = openings
+    .map((o) => {
+      const [a0, a1] = openingSpan(o);
+      const y0 = Math.max(0, o.sillHeight);
+      return { a0: Math.max(0, a0), a1: Math.min(length, a1), y0, y1: Math.min(height, y0 + o.height) };
+    })
+    .filter((h) => h.a1 - h.a0 > MIN_PIECE && h.y1 - h.y0 > MIN_PIECE)
+    .sort((p, q) => p.a0 - q.a0);
+  const pieces: WallPiece[] = [];
+  let at = 0;
+  for (const h of holes) {
+    const a0 = Math.max(at, h.a0);
+    if (a0 > at + MIN_PIECE) pieces.push({ a0: at, a1: a0, y0: 0, y1: height });
+    if (h.a1 > a0 + MIN_PIECE) {
+      if (h.y0 > MIN_PIECE) pieces.push({ a0, a1: h.a1, y0: 0, y1: h.y0 });
+      if (height - h.y1 > MIN_PIECE) pieces.push({ a0, a1: h.a1, y0: h.y1, y1: height });
+    }
+    at = Math.max(at, h.a1);
+  }
+  if (length - at > MIN_PIECE) pieces.push({ a0: at, a1: length, y0: 0, y1: height });
+  return pieces;
+}
+
 /**
  * Builds a NEW three.js group for the model (plan (x,y) → world (x,z), meters).
  * Minimal implementation (walls as boxes, room slabs); the studio agent extends it with openings,
@@ -28,6 +58,7 @@ export function buildHouseObject3D(house: HouseModel, opts: BuildOptions): THREE
   group.name = `house:${house.id}`;
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1ede6, roughness: 0.9 });
   const slabMat = new THREE.MeshStandardMaterial({ color: 0xcfc6b8, roughness: 0.95 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.1, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
   // scanned surfaces carry measured colors; one shared material per distinct color
   const tinted = new Map<string, THREE.MeshStandardMaterial>();
   const tint = (color: string | undefined, base: THREE.MeshStandardMaterial) => {
@@ -46,13 +77,26 @@ export function buildHouseObject3D(house: HouseModel, opts: BuildOptions): THREE
         const len = wallLength(w);
         if (len < 0.01) continue;
         const h = w.height ?? floor.height;
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, h, w.thickness), tint(w.color, wallMat));
-        mesh.position.set((w.start.x + w.end.x) / 2, floor.elevation + h / 2, (w.start.y + w.end.y) / 2);
-        mesh.rotation.y = -Math.atan2(w.end.y - w.start.y, w.end.x - w.start.x);
-        mesh.castShadow = castShadow;
-        mesh.receiveShadow = castShadow;
-        mesh.userData = { kind: 'wall', id: w.id };
-        group.add(mesh);
+        const dx = (w.end.x - w.start.x) / len;
+        const dz = (w.end.y - w.start.y) / len;
+        const place = (mesh: THREE.Mesh, along: number, y: number) => {
+          mesh.position.set(w.start.x + dx * along, floor.elevation + y, w.start.y + dz * along);
+          mesh.rotation.y = -Math.atan2(dz, dx);
+          group.add(mesh);
+        };
+        const openings = house.openings.filter((o) => o.wallId === w.id);
+        for (const p of wallPieces(len, h, openings)) {
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(p.a1 - p.a0, p.y1 - p.y0, w.thickness), tint(w.color, wallMat));
+          mesh.castShadow = castShadow;
+          mesh.receiveShadow = castShadow;
+          mesh.userData = { kind: 'wall', id: w.id };
+          place(mesh, (p.a0 + p.a1) / 2, (p.y0 + p.y1) / 2);
+        }
+        for (const o of openings.filter((x) => x.kind === 'window')) {
+          const pane = new THREE.Mesh(new THREE.PlaneGeometry(o.width, o.height), glassMat);
+          pane.userData = { kind: 'opening', id: o.id };
+          place(pane, o.offset, o.sillHeight + o.height / 2);
+        }
       }
     }
     for (const r of house.rooms.filter((x) => x.floorId === floor.id && x.polygon.length >= 3)) {

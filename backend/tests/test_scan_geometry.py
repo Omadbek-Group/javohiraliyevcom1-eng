@@ -83,6 +83,7 @@ def test_scaling_with_each_reference_kind(kind: str, meters: float) -> None:
     assert dims["height"] == pytest.approx(2.7, rel=0.04)
     assert result["area"] == pytest.approx(20.0, rel=0.06)
     assert result["openings"] == [] and result["openingsDetected"] is True
+    assert result["edgeConfidence"] == [w["confidence"] for w in result["walls"]] and result["scaleMethod"] == "known_length"
     assert result["unknownRegions"] == [] and result["warnings"] == []
     xs = [p["x"] for p in result["polygon"]]
     assert abs(max(xs) + min(xs)) < 1e-6  # centred on the origin

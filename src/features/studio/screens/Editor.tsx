@@ -4,9 +4,11 @@ import { createEmptyHouse, polygonArea } from '../../../core/geometry';
 import { common, useT } from '../../../core/i18n';
 import type { HouseModel } from '../../../core/model';
 import { useParams } from '../../../core/router';
+import { shareFile } from '../../../core/share';
 import { useGraphicsQuality } from '../../../core/settings';
 import { EmptyState, IconButton, Screen, Segmented, Select, Sheet, Spinner, toast } from '../../../core/ui';
 import { mountHouseViewer } from '../build3d';
+import { houseToGlb } from '../exportGlb';
 import { fitView, PlanCanvas, type Tool, type View } from '../editor/PlanCanvas';
 import { FurniturePanel, MaterialsPanel, PropertiesPanel, QuantitiesPanel } from '../editor/Panels';
 import { canRotate, canDuplicate, deleteElement, duplicateElement, rotateElement, selectionExists, setRoof } from '../model/elementOps';
@@ -50,6 +52,8 @@ function Editor({ projectId, name, initial }: { projectId: string; name: string;
   const [mode, setMode] = useState<'2d' | '3d'>('2d');
   const [panel, setPanel] = useState<Panel | null>(null);
   const [save, setSave] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [exporting, setExporting] = useState(false);
+  const quality = useGraphicsQuality();
 
   const apply = (next: HouseModel, key?: string) => setHistory((h) => commit(h, next, key ?? null));
   const onError = (code: string) => toast.error(t(`editor.errors.${code === 'wallTooShort' || code === 'noSpace' ? code : 'generic'}`));
@@ -74,6 +78,17 @@ function Editor({ projectId, name, initial }: { projectId: string; name: string;
   const center = { x: view.x + view.w / 2, y: view.y + view.w / 2 };
   const status = save === 'saving' ? t('editor.saving') : save === 'saved' ? t('editor.saved') : save === 'error' ? t('editor.saveError') : undefined;
   const hasWalls = house.walls.some((w) => w.floorId === floorId);
+
+  const exportGlb = async () => {
+    setExporting(true);
+    try {
+      if ((await shareFile(await houseToGlb(house, quality), `${name}.glb`, name)) === 'saved') toast.success(t('editor.exportSaved'));
+    } catch {
+      toast.error(t('editor.exportFailed'));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const actions = (
     <>
@@ -124,6 +139,7 @@ function Editor({ projectId, name, initial }: { projectId: string; name: string;
           <IconButton icon="paint" label={t('editor.materials')} onClick={() => setPanel('materials')} />
           <IconButton icon="sofa" label={t('editor.furniture')} onClick={() => setPanel('furniture')} />
           <IconButton icon="chartBar" label={t('editor.quantities')} onClick={() => setPanel('quantities')} />
+          <IconButton icon="download" label={t('editor.exportGlb')} disabled={exporting || !house.walls.length} onClick={() => void exportGlb()} />
         </div>
       </div>
       <Sheet open={panel !== null} onClose={() => setPanel(null)} title={panel ? t(`editor.${panel}`) : ''} height="auto">

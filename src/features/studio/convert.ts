@@ -24,10 +24,10 @@ export function houseFromRoomScan(scan: RoomScanResult): HouseModel {
     height: null,
     kind: 'interior',
     materials: {},
-    confidence: scan.edgeConfidence[i] ?? scan.confidence,
+    confidence: scan.edgeConfidence?.[i] ?? scan.confidence,  // results stored before edgeConfidence existed lack it
     ...(scan.colors?.wall ? { color: scan.colors.wall } : {}),
   }));
-  const openings: Opening[] = scan.openings
+  const openings: Opening[] = (scan.openings ?? [])
     .filter((o) => walls[o.edgeIndex])
     .map((o) => ({
       id: uid('opening'),
