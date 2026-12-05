@@ -1,6 +1,7 @@
 import type { FeatureModule } from '../../core/feature';
 import { projectsI18n } from './i18n';
-import Projects, { NewProject, NewDetails, Success, Detail, Progress, Masters } from './Placeholder';
+import Projects, { NewProject, NewDetails, Success, Detail, Progress } from './Placeholder';
+import { Login, MasterDetail, MasterRegister, MastersList } from '../masters';
 
 export const projectsFeature: FeatureModule = {
   id: 'projects',
@@ -12,9 +13,9 @@ export const projectsFeature: FeatureModule = {
     projectNewSuccess: Success,
     projectDetail: Detail,
     progress: Progress,
-    masters: Masters,
-    masterDetail: Masters,
-    masterRegister: Masters,
-    login: Masters,
+    masters: MastersList,
+    masterDetail: MasterDetail,
+    masterRegister: MasterRegister,
+    login: Login,
   },
 };

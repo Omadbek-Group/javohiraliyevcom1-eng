@@ -1,0 +1,6 @@
+.shell-home__head { padding-block: var(--space-3, 12px); }
+.shell-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3, 12px); }
+.shell-grid--tools { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.shell-grid .card { display: flex; flex-direction: column; gap: var(--space-1, 4px); }
+.shell-slide { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-3, 12px); }
+.shell-step { text-align: center; }

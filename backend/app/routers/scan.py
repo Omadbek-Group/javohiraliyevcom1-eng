@@ -53,6 +53,7 @@ def _engine() -> dict[str, Any]:
     return {"available": exe is not None, "name": "colmap", "reason": reason, "gpu": s.colmap_use_gpu, "dense": s.colmap_dense}
 
 
+@router.get("/status")  # uniform probe, like the other routers
 @router.get("/capabilities")
 def capabilities() -> dict[str, Any]:
     """What this server can do. The app hides upload/record when the engine is not available."""

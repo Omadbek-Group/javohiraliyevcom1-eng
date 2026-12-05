@@ -102,7 +102,7 @@ def test_traversal_ids_are_not_found(client: TestClient, bad_id: str) -> None:
 
 
 def test_chunk_offsets_resume_and_limits(client: TestClient) -> None:
-    data = b"\x1a\x45\xdf\xa3" + b"\x00" * (MB + 100)
+    data = b"\x1a\x45\xdf\xa3" + b"\x00" * (2 * MB)  # room for a full 1 MB chunk after the resume point
     job_id = create(client, len(data), name="a.webm").json()["id"]
     url = f"/api/scan/jobs/{job_id}/chunks"
     too_big = client.post(url, data={"offset": "0"}, files={"chunk": ("c", data[: MB + 1])})

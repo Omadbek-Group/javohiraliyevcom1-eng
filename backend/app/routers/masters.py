@@ -31,6 +31,13 @@ def _own_master_id(db: Any, uid: str) -> str:
     return master_id
 
 
+@router.get("/status")
+def status() -> dict[str, object]:
+    from ..masters.security import auth_configured
+
+    return {"configured": auth_configured()}
+
+
 @router.get("")
 def list_masters(
     profession: str | None = None,

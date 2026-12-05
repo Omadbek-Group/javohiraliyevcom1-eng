@@ -1,6 +1,6 @@
 import type { FeatureModule } from '../../core/feature';
 import { calcI18n } from './i18n';
-import { CalcDetail, CalcHub, CalcResult, SavedCalculations } from './Placeholder';
+import { CalcDetail, CalcHub, CalcResult, SavedCalculations } from './screens';
 
 export const calcFeature: FeatureModule = {
   id: 'calc',

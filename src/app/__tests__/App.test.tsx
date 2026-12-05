@@ -16,7 +16,7 @@ describe('App shell', () => {
     render(<App />);
     expect(screen.getByLabelText('USTA360')).toBeTruthy();
     await act(async () => {
-      vi.advanceTimersByTime(1500);
+      await vi.advanceTimersByTimeAsync(1500);
     });
     expect(location.hash).toBe('#/onboarding');
     expect(screen.queryByRole('navigation')).toBeNull();
@@ -28,7 +28,7 @@ describe('App shell', () => {
     resetTo('home');
     render(<App />);
     await act(async () => {
-      vi.advanceTimersByTime(1500);
+      await vi.advanceTimersByTimeAsync(1500);
     });
     const nav = screen.getByRole('navigation');
     const tabs = nav.querySelectorAll('button');

@@ -28,7 +28,7 @@ describe('computeQuantities', () => {
     expect(q.wallsNetArea).toBeCloseTo(106);
     expect(q.wallsVolume).toBeCloseTo(26.5);
     expect(q.floorArea).toBeCloseTo(80);
-    expect(q.roofArea).toBeCloseTo(80 / Math.cos(Math.PI / 6));
+    expect(q.roofArea).toBeCloseTo((10.25 * 8.25) / Math.cos(Math.PI / 6)); // outer wall footprint (centerline + t/2)
     expect(q.missingParams).toEqual(expect.arrayContaining(['brickSize', 'paint']));
   });
   it('counts bricks with joints and waste, and prices lines', () => {

@@ -28,7 +28,7 @@ export const DEFAULT_ESTIMATE_INPUTS: EstimateInputs = {
   paintCoverage: '',
   paintCoats: '',
   wastePct: 5,
-  prices: { brick: '', floorCovering: '', paint: '', roofing: '' },
+  prices: { brick: '', mortar: '', floorCovering: '', paint: '', roofing: '', foundation: '' },
 };
 
 /** Common single clay brick (GOST 530 "odinarniy") with a 10 mm joint — offered as a one-tap preset, never applied silently. */
@@ -49,7 +49,7 @@ export function sanitizeEstimateInputs(raw: unknown, d: EstimateInputs): Estimat
     paintCoverage: str(r.paintCoverage),
     paintCoats: str(r.paintCoats),
     wastePct: waste,
-    prices: { brick: str(prices.brick), floorCovering: str(prices.floorCovering), paint: str(prices.paint), roofing: str(prices.roofing) },
+    prices: { brick: str(prices.brick), mortar: str(prices.mortar), foundation: str(prices.foundation), floorCovering: str(prices.floorCovering), paint: str(prices.paint), roofing: str(prices.roofing) },
   };
 }
 

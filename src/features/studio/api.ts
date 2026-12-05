@@ -1,5 +1,6 @@
 import type { ProjectType } from '../../core/db';
 import type { HouseModel } from '../../core/model';
+import { TEMPLATE_BUILDERS } from './templates';
 
 /**
  * PUBLIC CONTRACT of the studio feature (signatures are final).
@@ -19,12 +20,21 @@ export interface HouseTemplate {
   rooms: number;
 }
 
+const TEMPLATES: readonly HouseTemplate[] = [
+  { id: 'cottage', nameKey: 'templates.cottage.name', descriptionKey: 'templates.cottage.body', projectType: 'house', areaM2: 80, floors: 1, rooms: 4 },
+  { id: 'family', nameKey: 'templates.family.name', descriptionKey: 'templates.family.body', projectType: 'house', areaM2: 240, floors: 2, rooms: 8 },
+  { id: 'studio', nameKey: 'templates.studio.name', descriptionKey: 'templates.studio.body', projectType: 'apartment', areaM2: 42, floors: 1, rooms: 2 },
+  { id: 'garage', nameKey: 'templates.garage.name', descriptionKey: 'templates.garage.body', projectType: 'outbuilding', areaM2: 24, floors: 1, rooms: 1 },
+];
+
 /** Ready-made projects ("Tayyor loyihalar"). */
 export function getTemplates(): readonly HouseTemplate[] {
-  return [];
+  return TEMPLATES;
 }
 
 /** Creates a NEW editable model (fresh ids) from a template. Throws for unknown ids. */
 export function createHouseFromTemplate(id: string): HouseModel {
-  throw new Error(`Unknown template: ${id}`);
+  const build = TEMPLATE_BUILDERS[id];
+  if (!build) throw new Error(`Unknown template: ${id}`);
+  return build();
 }
