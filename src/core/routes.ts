@@ -49,6 +49,7 @@ export const ROUTES = {
   scanUpload: { path: '/scan/upload', owner: 'scan', tab: 'home' },
   scanJob: { path: '/scan/job/:jobId', owner: 'scan', tab: 'home' },
   scanResult: { path: '/scan/result/:jobId', owner: 'scan', tab: 'home' },
+  scanQuick: { path: '/scan/quick', owner: 'scan', tab: 'home' },
   // ai
   aiArchitect: { path: '/ai/architect', owner: 'ai', tab: 'home' },
   aiArchitectResult: { path: '/ai/architect/result', owner: 'ai', tab: 'home' },

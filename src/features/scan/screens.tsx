@@ -43,7 +43,8 @@ function Unavailable({ message }: { message: string }) {
       description={message}
       action={
         <div className="stack stack--sm">
-          <Button icon="ruler" onClick={() => navigate('measureManual')}>{t('manual')}</Button>
+          <Button icon="bolt" onClick={() => navigate('scanQuick')}>{t('quick.open')}</Button>
+          <Button variant="outline" icon="ruler" onClick={() => navigate('measureManual')}>{t('manual')}</Button>
           <Button variant="outline" icon="cube" onClick={() => navigate('studioHub')}>{t('studio')}</Button>
         </div>
       }
@@ -62,9 +63,10 @@ export function ScanHub() {
   else
     body = (
       <div className="stack">
+        <Button icon="bolt" block onClick={() => navigate('scanQuick')}>{t('quick.open')}</Button>
         <p className="text-body">{t('intro')}</p>
         <Notice icon="info">{t('tips', { min: caps.limits.minDurationS, max: caps.limits.maxDurationS })}</Notice>
-        <Button icon="record" block onClick={() => navigate('scanRecord')}>{t('record')}</Button>
+        <Button variant="outline" icon="record" block onClick={() => navigate('scanRecord')}>{t('record')}</Button>
         <Button variant="outline" icon="upload" block onClick={() => navigate('scanUpload')}>{t('upload')}</Button>
       </div>
     );

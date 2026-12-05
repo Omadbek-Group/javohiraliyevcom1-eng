@@ -13,5 +13,6 @@ export const scanFeature: FeatureModule = {
     scanUpload: lazy(() => load().then((m) => ({ default: m.ScanStart }))),
     scanJob: lazy(() => load().then((m) => ({ default: m.ScanJobScreen }))),
     scanResult: lazy(() => load().then((m) => ({ default: m.ScanResultScreen }))),
+    scanQuick: lazy(() => import('./QuickScan').then((m) => ({ default: m.QuickScanScreen }))),
   },
 };
