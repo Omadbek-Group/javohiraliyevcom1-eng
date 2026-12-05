@@ -109,3 +109,14 @@ def test_ceiling_reference_needs_a_detected_ceiling() -> None:
 def test_implausible_scale_is_warned() -> None:
     result, _ = scale_geometry(_analyze(), {"kind": "ceiling_height", "meters": 27.0}, "known_length")
     assert set(result["warnings"]) == {"height_out_of_range", "size_out_of_range"}
+
+
+def test_surface_colors_come_from_the_points() -> None:
+    rec = box_room(units_per_meter=1.0, noise_m=0.005)
+    colors = analyze_room(rec.points, rec.camera_centers, rec.camera_down, colors=rec.colors)["colors"]
+    assert colors == {"wall": "#c8aa96", "floor": "#785028", "ceiling": "#f0f0eb"}
+
+
+def test_no_colors_without_point_colors() -> None:
+    rec = box_room(units_per_meter=1.0, noise_m=0.005)
+    assert analyze_room(rec.points, rec.camera_centers, rec.camera_down)["colors"] is None

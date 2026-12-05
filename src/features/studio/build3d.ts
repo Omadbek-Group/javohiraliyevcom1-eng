@@ -28,6 +28,16 @@ export function buildHouseObject3D(house: HouseModel, opts: BuildOptions): THREE
   group.name = `house:${house.id}`;
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1ede6, roughness: 0.9 });
   const slabMat = new THREE.MeshStandardMaterial({ color: 0xcfc6b8, roughness: 0.95 });
+  // scanned surfaces carry measured colors; one shared material per distinct color
+  const tinted = new Map<string, THREE.MeshStandardMaterial>();
+  const tint = (color: string | undefined, base: THREE.MeshStandardMaterial) => {
+    if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return base;
+    const hit = tinted.get(color);
+    if (hit) return hit;
+    const m = new THREE.MeshStandardMaterial({ color, roughness: base.roughness });
+    tinted.set(color, m);
+    return m;
+  };
   const castShadow = GRAPHICS_PRESETS[opts.quality].shadows;
   for (const floor of house.floors) {
     if (opts.floorId && floor.id !== opts.floorId) continue;
@@ -36,7 +46,7 @@ export function buildHouseObject3D(house: HouseModel, opts: BuildOptions): THREE
         const len = wallLength(w);
         if (len < 0.01) continue;
         const h = w.height ?? floor.height;
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, h, w.thickness), wallMat);
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, h, w.thickness), tint(w.color, wallMat));
         mesh.position.set((w.start.x + w.end.x) / 2, floor.elevation + h / 2, (w.start.y + w.end.y) / 2);
         mesh.rotation.y = -Math.atan2(w.end.y - w.start.y, w.end.x - w.start.x);
         mesh.castShadow = castShadow;
@@ -50,7 +60,7 @@ export function buildHouseObject3D(house: HouseModel, opts: BuildOptions): THREE
       const shape = new THREE.Shape(r.polygon.map((p) => new THREE.Vector2(p.x, -p.y)));
       const geo = new THREE.ShapeGeometry(shape);
       geo.rotateX(-Math.PI / 2);
-      const mesh = new THREE.Mesh(geo, slabMat);
+      const mesh = new THREE.Mesh(geo, tint(r.floorColor, slabMat));
       mesh.position.y = floor.elevation + 0.001;
       mesh.receiveShadow = castShadow;
       mesh.userData = { kind: 'room', id: r.id };

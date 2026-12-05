@@ -25,6 +25,7 @@ export function houseFromRoomScan(scan: RoomScanResult): HouseModel {
     kind: 'interior',
     materials: {},
     confidence: scan.edgeConfidence[i] ?? scan.confidence,
+    ...(scan.colors?.wall ? { color: scan.colors.wall } : {}),
   }));
   const openings: Opening[] = scan.openings
     .filter((o) => walls[o.edgeIndex])
@@ -39,7 +40,11 @@ export function houseFromRoomScan(scan: RoomScanResult): HouseModel {
       sillHeight: o.sillHeight,
       confidence: o.confidence,
     }));
-  const room: Room = { id: uid('room'), floorId: floor.id, name: '', kind: 'other', polygon: scan.polygon };
+  const room: Room = {
+    id: uid('room'), floorId: floor.id, name: '', kind: 'other', polygon: scan.polygon,
+    ...(scan.colors?.floor ? { floorColor: scan.colors.floor } : {}),
+    ...(scan.colors?.ceiling ? { ceilingColor: scan.colors.ceiling } : {}),
+  };
   return {
     ...base,
     floors: [floor],

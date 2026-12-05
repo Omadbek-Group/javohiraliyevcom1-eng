@@ -116,6 +116,7 @@ def scale_geometry(geometry: dict[str, Any], reference: dict[str, Any], method: 
         "walls": walls,
         "confidence": round(sum(w["confidence"] * w["length"] for w in walls) / total, 3),
         "unknownRegions": _unknown_regions(poly, edges, min(STRIP_MAX_M, 0.15 * shorter)),
+        "colors": geometry.get("colors"),
         "openings": [],
         "openingsDetected": False,  # not implemented: doors/windows are added by the user in 3D Studio
         "scale": {"method": method, "reference": kind, "meters": meters, "factor": factor},

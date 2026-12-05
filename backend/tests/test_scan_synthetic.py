@@ -14,6 +14,10 @@ def _rotation(seed: int) -> np.ndarray:
     return q if np.linalg.det(q) > 0 else -q
 
 
+WALL_RGB = (200, 170, 150)
+SURFACE_RGB = {"floor": (120, 80, 40), "ceiling": (240, 240, 235)}
+
+
 def box_room(
     length: float = 5.0,
     width: float = 4.0,
@@ -43,15 +47,17 @@ def box_room(
         "y0": patch((0, 0, 0), (length, 0, 0), (0, 0, height)),
         "y1": patch((0, width, 0), (length, 0, 0), (0, 0, height)),
     }
-    pts = np.concatenate([p for k, p in surfaces.items() if k != missing_wall])
+    kept = [k for k in surfaces if k != missing_wall]
+    pts = np.concatenate([surfaces[k] for k in kept])
     pts = pts + rng.normal(scale=noise_m, size=pts.shape)
+    rgb = np.concatenate([np.tile(SURFACE_RGB.get(k, WALL_RGB), (len(surfaces[k]), 1)) for k in kept]).astype(np.uint8)
     ang = np.linspace(0, 2 * np.pi, 40, endpoint=False)
     cams = np.stack([length / 2 + 1.2 * np.cos(ang), width / 2 + 1.0 * np.sin(ang), np.full_like(ang, 1.5)], axis=1)
     down = np.tile([0.0, 0.0, -1.0], (len(cams), 1))
     rot = _rotation(seed)
     shift = np.array([3.0, -2.0, 1.0])
     to_model = lambda p: (p @ rot.T) * units_per_meter + shift  # noqa: E731
-    return Reconstruction(points=to_model(pts), camera_centers=to_model(cams), camera_down=down @ rot.T, registered=len(cams), dense=False)
+    return Reconstruction(points=to_model(pts), camera_centers=to_model(cams), camera_down=down @ rot.T, registered=len(cams), dense=False, colors=rgb)
 
 
 def write_pan_video(path: Path, *, seconds: float = 9.0, fps: int = 10, size: tuple[int, int] = (640, 480), static_frames: int = 0, blurred: tuple[int, ...] = ()) -> int:

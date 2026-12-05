@@ -51,6 +51,8 @@ export interface Wall {
   structure?: MaterialRef;
   /** 0..1 confidence for scanned / AI walls. Omitted = user-drawn (certain). */
   confidence?: number;
+  /** Measured surface color from a scan ('#rrggbb'); used when no material is assigned. */
+  color?: string;
 }
 
 export type OpeningKind = 'door' | 'window';
@@ -87,6 +89,9 @@ export interface Room {
   floorMaterial?: MaterialRef;
   ceilingMaterial?: MaterialRef;
   wallMaterial?: MaterialRef;
+  /** Measured floor / ceiling colors from a scan ('#rrggbb'). */
+  floorColor?: string;
+  ceilingColor?: string;
 }
 
 export interface Stair {
@@ -242,6 +247,8 @@ export interface RoomScanResult {
   confidence: number;
   unknownRegions: Omit<UnknownRegion, 'floorId'>[];
   scaleMethod: 'known_length' | 'ar' | 'none';
+  /** Median colors of the reconstructed surfaces ('#rrggbb'); lighting shifts them, so they are approximate. */
+  colors?: { wall: string | null; floor: string | null; ceiling: string | null };
 }
 
 /** Structured layout produced by AI Architect (backend validates the JSON), consumed by studio.houseFromLayout. */
