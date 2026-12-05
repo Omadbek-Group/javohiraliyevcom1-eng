@@ -64,6 +64,8 @@ export function MeasureHub() {
   const install = async () => {
     try {
       await installArCore();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : tc('error.generic'));
     } finally {
       setAvail(await getMeasureAvailability());
     }
@@ -105,10 +107,11 @@ export function MeasureHub() {
               ))}
             </ListGroup>
           </>
-        ) : avail.ar === 'needs_install' ? (
+        ) : avail.ar === 'needs_install' || avail.ar === 'unknown' ? (
+          // unknown = Play couldn't answer yet; the install prompt gives a definitive yes/no
           <Notice tone="warning" action={<Button size="sm" onClick={() => void install()}>{t('install')}</Button>}>{t('arInstall')}</Notice>
         ) : (
-          <Notice tone="warning">{t('arUnavailable')}</Notice>
+          <Notice tone="warning">{t('arUnavailable')}{avail.reason ? ` [${avail.reason}]` : ''}</Notice>
         )}
         <Button variant="outline" icon="edit" block onClick={() => navigate('measureManual')}>{t('manual')}</Button>
         <Disclaimer kind="measurement" />
