@@ -12,6 +12,7 @@ import { common, useT } from '../../core/i18n';
 import { goBack, navigate, resetTo } from '../../core/router';
 import type { RouteName } from '../../core/routes';
 import { shareFile } from '../../core/share';
+import { currentBundleVersion } from '../../core/liveUpdate';
 import { DEFAULT_SETTINGS, updateSettings, useSettings, type Lang, type UserRole } from '../../core/settings';
 import {
   Button, Card, EmptyState, IconButton, ListGroup, ListItem, Notice, Screen, SearchField, SectionHeader, Select, Switch,
@@ -28,7 +29,7 @@ import { shellI18n } from './i18n';
 import { uz } from './locales/uz';
 import './shell.css';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = `1.0.0 (${currentBundleVersion()})`; // bundle stamp shows whether a live update arrived
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const SLIDES = [
   { id: 'calc', Art: CalcIllustration },

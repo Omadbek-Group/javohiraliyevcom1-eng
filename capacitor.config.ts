@@ -27,6 +27,11 @@ const config: CapacitorConfig = {
       backgroundColor: '#13233F',
       overlaysWebView: false,
     },
+    // Live updates from our own GitHub "updates" branch (src/core/liveUpdate.ts); no Capgo cloud, no stats.
+    CapacitorUpdater: {
+      autoUpdate: false,
+      statsUrl: '',
+    },
     Keyboard: {
       resize: 'native',
       resizeOnFullScreen: true,
