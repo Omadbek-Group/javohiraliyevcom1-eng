@@ -4,7 +4,14 @@
     <color name="usta_navy">#13233F</color>
     <color name="usta_orange">#F26A1B</color>
     <color name="usta_bg_light">#F5F6F8</color>
+    <!-- Day/night variants (values-night overrides) -->
+    <color name="usta_bg">#F5F6F8</color>
+    <color name="usta_nav_bar">#FFFFFF</color>
     <color name="colorPrimary">#13233F</color>
     <color name="colorPrimaryDark">#13233F</color>
     <color name="colorAccent">#F26A1B</color>
+    <!-- AR measure overlay -->
+    <color name="measure_panel">#E6111D33</color>
+    <color name="measure_pill">#B313233F</color>
+    <color name="measure_text_dim">#B3FFFFFF</color>
 </resources>

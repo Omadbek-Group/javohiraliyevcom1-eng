@@ -1,8 +1,7 @@
 import { defineNamespace } from '../../core/i18n';
+import { en } from './locales/en';
+import { ru } from './locales/ru';
+import { uz } from './locales/uz';
 
-/** "shell" namespace — all user-visible strings of this feature (uz is the source of truth). */
-export const shellI18n = defineNamespace('shell', {
-  uz: { title: 'Bosh sahifa' },
-  ru: { title: 'Главная' },
-  en: { title: 'Home' },
-});
+/** Shell namespace: splash, onboarding, home, search, notifications, profile, settings, backup, privacy, help, about. */
+export const shellI18n = defineNamespace('shell', { uz, ru, en });

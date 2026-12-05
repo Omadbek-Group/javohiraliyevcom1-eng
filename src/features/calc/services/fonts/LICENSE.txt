@@ -1,0 +1,9 @@
+Roboto-Regular.ttf (embedded in PDF exports of the Usta PRO calculators)
+
+Font: Roboto (static Regular, version 2.138), Copyright 2011 Google Inc. All Rights Reserved.
+Source: the Android Open Source Project font set shipped with the Android SDK layoutlib.
+License: Apache License, Version 2.0 — http://www.apache.org/licenses/LICENSE-2.0
+(as stated in the font's own `name` table, nameID 13/14).
+
+Used because jsPDF needs a TrueType font with Latin Extended (Uzbek Latin incl. U+02BB/U+02BC)
+and Cyrillic glyphs; the app UI font (Manrope) is only bundled as WOFF2.

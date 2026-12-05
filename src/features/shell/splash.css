@@ -1,0 +1,112 @@
+/* In-app animated splash (shown above the router during boot). */
+
+.shell-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--safe-top) + var(--s-6)) var(--gutter) calc(var(--safe-bottom) + var(--s-6));
+  background: radial-gradient(120% 80% at 50% 32%, var(--c-navy-2) 0%, var(--brand-navy) 100%);
+  color: var(--c-on-navy);
+  overflow: hidden;
+  transition: opacity var(--dur-slow) var(--ease-in), transform var(--dur-slow) var(--ease-in);
+}
+
+.shell-splash.is-leaving {
+  opacity: 0;
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+.shell-splash__glow {
+  position: absolute;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--brand-orange) 32%, transparent) 0%, transparent 68%);
+  opacity: 0;
+  animation: splash-glow 1.4s var(--ease) 0.2s forwards;
+}
+
+.shell-splash__brand {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--s-3);
+}
+
+.shell-splash__mark {
+  animation: splash-mark 720ms var(--ease-spring) both;
+}
+
+.shell-splash__mark .logo-orbit {
+  stroke-dasharray: 80;
+  stroke-dashoffset: 80;
+  animation: splash-orbit 760ms var(--ease) 280ms forwards;
+}
+
+.shell-splash__word {
+  margin-top: var(--s-2);
+  font-size: var(--fs-4xl);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  animation: splash-rise 520ms var(--ease) 380ms both;
+}
+
+.shell-splash__accent {
+  color: var(--brand-orange);
+}
+
+.shell-splash__tagline {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--c-on-navy) 66%, transparent);
+  animation: splash-rise 520ms var(--ease) 560ms both;
+}
+
+.shell-splash__status {
+  position: absolute;
+  bottom: calc(var(--safe-bottom) + var(--s-8));
+  left: var(--gutter);
+  right: var(--gutter);
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: color-mix(in srgb, var(--c-on-navy) 72%, transparent);
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+
+.shell-splash__status.is-visible {
+  opacity: 1;
+}
+
+@keyframes splash-mark {
+  from { transform: scale(0.55) rotate(-8deg); opacity: 0; }
+  to { transform: scale(1) rotate(0); opacity: 1; }
+}
+@keyframes splash-orbit {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes splash-rise {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes splash-glow {
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-splash__mark,
+  .shell-splash__word,
+  .shell-splash__tagline,
+  .shell-splash__glow,
+  .shell-splash__mark .logo-orbit {
+    animation: none;
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}

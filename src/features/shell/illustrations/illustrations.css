@@ -1,0 +1,103 @@
+/* Vector illustrations (onboarding, home fallback). Palette derived from core tokens only. */
+
+.ill {
+  --ill-wall: var(--c-surface);
+  --ill-wall-shade: var(--c-surface-3);
+  --ill-roof: var(--c-navy);
+  --ill-roof-edge: var(--c-navy-2);
+  --ill-glass: var(--c-info-soft);
+  --ill-glass-edge: var(--c-info);
+  --ill-line: var(--c-border-strong);
+  --ill-ground: var(--c-surface-3);
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+:root[data-theme='dark'] .ill {
+  --ill-wall: var(--c-surface-3);
+  --ill-wall-shade: var(--c-surface-2);
+  --ill-roof: var(--c-primary);
+  --ill-roof-edge: var(--c-primary-press);
+  --ill-ground: var(--c-surface);
+}
+
+/* on the navy hero banner the house must read as a bright object in both themes */
+.ill--on-navy,
+:root[data-theme='dark'] .ill--on-navy {
+  --ill-wall: var(--c-on-navy);
+  --ill-wall-shade: color-mix(in srgb, var(--c-on-navy) 72%, var(--c-navy));
+  --ill-roof: var(--c-primary);
+  --ill-roof-edge: var(--c-primary-press);
+  --ill-ground: color-mix(in srgb, var(--c-on-navy) 12%, transparent);
+  --ill-line: color-mix(in srgb, var(--c-on-navy) 40%, transparent);
+}
+
+.ill-ground { fill: var(--ill-ground); }
+.ill-wall { fill: var(--ill-wall); stroke: var(--ill-line); stroke-width: 1; stroke-linejoin: round; }
+.ill-wall-shade { fill: var(--ill-wall-shade); stroke: var(--ill-line); stroke-width: 1; stroke-linejoin: round; }
+.ill-roof { fill: var(--ill-roof); }
+.ill-roof-edge { fill: none; stroke: var(--ill-roof-edge); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ill-glass { fill: var(--ill-glass); stroke: var(--ill-glass-edge); stroke-width: 1.5; stroke-linejoin: round; }
+.ill-glass--side { opacity: 0.85; }
+.ill-door { fill: var(--c-primary); }
+
+.ill-orbit,
+.ill-orbit-head {
+  fill: none;
+  stroke: var(--c-primary);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ill-orbit--back { opacity: 0.35; }
+.ill-orbit:not(.ill-orbit--back) {
+  stroke-dasharray: 320;
+  stroke-dashoffset: 320;
+  animation: ill-draw 1.1s var(--ease) 0.25s forwards;
+}
+
+.ill-brick { fill: var(--c-primary); opacity: 0.88; }
+.ill-brick--alt { opacity: 0.68; }
+.ill-dim line { stroke: var(--c-navy); stroke-width: 1.6; stroke-linecap: round; }
+:root[data-theme='dark'] .ill-dim line { stroke: var(--c-text-2); }
+
+.ill-card { fill: var(--c-surface); stroke: var(--c-border); stroke-width: 1; filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--brand-navy) 14%, transparent)); }
+.ill-screen { fill: var(--c-navy); }
+.ill-screen-line { fill: var(--c-primary); }
+.ill-line-soft { fill: var(--c-surface-3); }
+.ill-key { fill: var(--c-surface-2); }
+.ill-key--accent { fill: var(--c-primary); }
+
+.ill-phone { fill: var(--c-navy); }
+:root[data-theme='dark'] .ill-phone { fill: var(--c-surface-3); }
+.ill-phone-screen { fill: var(--c-surface-2); }
+.ill-phone-cam { fill: var(--c-text-3); }
+.ill-room line { stroke: var(--c-border-strong); stroke-width: 2; stroke-linecap: round; }
+.ill-window-pane { fill: var(--c-info-soft); stroke: var(--c-info); stroke-width: 1.5; }
+.ill-measure { stroke: var(--c-primary); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 6 5; }
+.ill-measure-dot { fill: var(--c-surface); stroke: var(--c-primary); stroke-width: 2.5; }
+.ill-frame path { fill: none; stroke: var(--c-primary); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.ill-scanline { fill: var(--c-primary); opacity: 0.55; animation: ill-scan 2.4s var(--ease) infinite alternate; }
+
+.ill-bar { fill: var(--c-navy-soft); }
+:root[data-theme='dark'] .ill-bar { fill: var(--c-surface-3); }
+.ill-bar--accent { fill: var(--c-primary); }
+.ill-axis { stroke: var(--c-border-strong); stroke-width: 1.5; }
+.ill-coin { fill: var(--c-warning); }
+.ill-coin-side { fill: color-mix(in srgb, var(--c-warning) 70%, var(--c-navy)); }
+.ill-badge { fill: var(--c-success); }
+.ill-badge-check { fill: none; stroke: var(--c-surface); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+
+@keyframes ill-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes ill-scan {
+  from { transform: translateY(0); }
+  to { transform: translateY(124px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ill-orbit:not(.ill-orbit--back) { animation: none; stroke-dashoffset: 0; }
+  .ill-scanline { animation: none; }
+}

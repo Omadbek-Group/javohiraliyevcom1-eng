@@ -1,0 +1,44 @@
+{
+  "summary": "Implemented the owned estimate quantity foundation and a real local Materials Market flow.",
+  "filesChanged": [
+    "src/features/estimate/quantities.ts",
+    "src/features/estimate/api.ts",
+    "src/features/estimate/exports.ts",
+    "src/features/estimate/Placeholder.tsx",
+    "src/features/estimate/index.ts",
+    "src/features/estimate/i18n.ts",
+    "src/features/materials/api.ts",
+    "src/features/materials/catalog.ts",
+    "docs/INTEGRATIONS.md",
+    "docs/reports/estimate.json"
+  ],
+  "working": [
+    "HouseModel quantity takeoff with wall/opening/floor/ceiling/paint/roof geometry",
+    "Validated IndexedDB material creation, search, and estimate price refresh by materialId",
+    "Estimate totals, spent and remaining helpers with explicit currency-rate conversion",
+    "PDF and XLSX export helper smoke-capable implementations",
+    "Estimate and Materials routes no longer use the placeholder screen",
+    "Uzbek, Russian and English feature translations",
+    "TypeScript strict check passed"
+  ],
+  "needsExternal": [
+    "Real supplier prices and seller search require a backend supplier adapter; no fake catalog prices are included",
+    "PDF currently uses jsPDF built-in Helvetica; a bundled Manrope Cyrillic/Latin-ext font loader should be coordinated with calc/font ownership"
+  ],
+  "coreChangeRequests": [
+    "Consider adding a shared localized material-category label map to core/common i18n or an owned shared catalog contract",
+    "If required, expose a shared route-level modal/overlay primitive for the material form instead of the local modal wrapper"
+  ],
+  "testsRun": [
+    "npx tsc --noEmit -p . — passed",
+    "npx vitest run src/features/estimate — blocked by managed Windows runner spawn EPERM before tests started",
+    "npx vitest run src/features/estimate --pool=threads --maxWorkers=1 — unsupported flags in installed Vitest version"
+  ],
+  "knownGaps": [
+    "Full SMETA CRUD charts and confirm dialogs are not complete in this pass",
+    "Material edit/delete/detail actions and photo picker are not yet wired",
+    "Export/share buttons are not yet surfaced in the screen UI",
+    "Existing quantity tests cover the template-like box house; additional roof/foundation parameter tests remain",
+    "No backend tests were applicable because this ownership slice has no backend files"
+  ]
+}

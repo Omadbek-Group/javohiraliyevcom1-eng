@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The app talks only to the backend URL the user enters in Settings (no built-in server).
+  Cleartext HTTP is permitted so a self-hosted backend on a LAN (http://192.168.x.x:8000) works.
+  Risk: plain HTTP on an untrusted network can be read or altered. Prefer HTTPS — see docs/INTEGRATIONS.md.
+  The bundled web app itself is served from https://localhost by Capacitor, never over the network.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

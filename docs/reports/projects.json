@@ -1,0 +1,9 @@
+{
+  "summary": "Implemented repository-backed project creation/list/detail/progress screens and real backend auth/masters endpoints.",
+  "filesChanged": ["src/features/projects/index.ts", "src/features/projects/i18n.ts", "src/features/projects/Placeholder.tsx", "backend/app/routers/auth.py", "backend/app/routers/masters.py", "docs/INTEGRATIONS.md"],
+  "working": ["Local project validation and creation", "Empty HouseModel creation", "Ten persisted construction stages", "Computed stage/task progress", "Project archive/delete cascade actions", "Backend registration/login with scrypt and signed tokens", "Masters list/filter pagination endpoint", "Master profile upsert and review uniqueness rules", "Honest empty/not-configured masters state"],
+  "needsExternal": ["Backend URL and AUTH_SECRET for Masters Center", "Studio template catalog and viewer are owned by the studio agent"],
+  "coreChangeRequests": [],
+  "testsRun": ["npx tsc --noEmit -p . (passed)"],
+  "knownGaps": ["Vitest and pytest suites were not added or run in this interrupted pass", "Portfolio photo upload and report endpoint remain to be completed", "Some success-screen actions are limited until calc/studio agents expose their final APIs", "Some visible strings in the compact screens still need extraction into the i18n namespace"]
+}

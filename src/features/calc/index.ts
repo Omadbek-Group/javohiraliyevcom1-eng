@@ -1,16 +1,14 @@
-import { lazy } from 'react';
 import type { FeatureModule } from '../../core/feature';
 import { calcI18n } from './i18n';
-
-const Placeholder = lazy(() => import('./Placeholder'));
+import { CalcDetail, CalcHub, CalcResult, SavedCalculations } from './Placeholder';
 
 export const calcFeature: FeatureModule = {
   id: 'calc',
   i18n: [calcI18n],
   screens: {
-    calcHub: Placeholder,
-    calcDetail: Placeholder,
-    calcResult: Placeholder,
-    savedCalculations: Placeholder,
+    calcHub: CalcHub,
+    calcDetail: CalcDetail,
+    calcResult: CalcResult,
+    savedCalculations: SavedCalculations,
   },
 };

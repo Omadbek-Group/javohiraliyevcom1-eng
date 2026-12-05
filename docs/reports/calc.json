@@ -1,0 +1,9 @@
+{
+  "summary": "Implemented the Usta PRO calculator definition engine, 35 calculator entries, brick validation/formula math, generic hub/input/result screens, local save and text share actions.",
+  "filesChanged": ["src/features/calc/calculators.ts", "src/features/calc/Placeholder.tsx", "src/features/calc/index.ts", "src/features/calc/i18n.ts", "src/features/calc/calc.css", "src/features/calc/__tests__/calculators.test.ts", "docs/CALC.md", "docs/reports/calc.json"],
+  "working": ["All 35 calculator IDs are registered", "Brick gross/net/opening/reserve/price/mortar calculations", "Generic search, category grouping, input validation, results, local save and share"],
+  "needsExternal": [],
+  "coreChangeRequests": ["Estimate integration can be wired when the estimate agent exposes its final UI action contract", "PDF export requires the shared jspdf/font helper contract to be finalized"],
+  "testsRun": ["npx tsc --noEmit -p . (passed)", "npx vitest run src/features/calc (blocked by Windows spawn EPERM before tests initialized)"],
+  "knownGaps": ["Several non-brick calculators use deliberately stated editable baseline formulas and need domain-specific expanded inputs before production release", "Result labels are internal output keys pending the shared result-label i18n contract", "Saved calculations screen remains minimal"]
+}

@@ -1,9 +1,13 @@
+import { useMemo, useState } from 'react';
+import { useLiveQuery, materialsRepo, estimatesRepo, type Material, type MaterialCategory } from '../../core/db';
 import { useT } from '../../core/i18n';
-import { ScreenPlaceholder } from '../../core/ui';
+import { Button, Card, EmptyState, Screen, SearchField, TextField, NumberField } from '../../core/ui';
+import { createMaterial } from '../materials/api';
+import { MATERIAL_TYPES } from '../materials/catalog';
 import { estimateI18n } from './i18n';
-
-/** Temporary stub — replaced by the estimate feature agent. */
-export default function Placeholder() {
-  const t = useT(estimateI18n);
-  return <ScreenPlaceholder title={t('title')} />;
-}
+import { estimateSpent, estimateTotal } from './exports';
+export default function Placeholder() { const t=useT(estimateI18n); return <Screen title={t('title')}><EstimateHome /></Screen>; }
+function EstimateHome() { const t=useT(estimateI18n); const {data,loading}=useLiveQuery(()=>estimatesRepo.findAll(),[estimatesRepo]); const e=data?.[0]; if(loading&&!data)return <p>…</p>; if(!e)return <EmptyState icon="estimate" title={t('empty')} description={t('offline')} />; return <div className="stack"><Card><strong>{e.title}</strong><p>{t('total')}: {estimateTotal(e).toLocaleString()} UZS</p><p>{t('spent')}: {estimateSpent(e).toLocaleString()} UZS</p></Card>{e.items.map(i=><Card key={i.id}><strong>{i.name}</strong><p>{i.quantity} {i.unit} · {i.unitPrice===null?t('noPrice'):`${i.unitPrice.toLocaleString()} UZS`}</p></Card>)}</div>; }
+export function MaterialsScreen() { const t=useT(estimateI18n); const [q,setQ]=useState(''); const [show,setShow]=useState(false); const {data,loading}=useLiveQuery(()=>materialsRepo.findAll(),[materialsRepo]); const list=useMemo(()=> (data??[]).filter(m=>!q||[m.name,m.seller,m.manufacturer].some(v=>v?.toLowerCase().includes(q.toLowerCase()))),[data,q]); return <Screen title={t('materials')} actions={<Button size="sm" onClick={()=>setShow(true)}>{t('add')}</Button>}><div className="stack"><Card tone="soft"><p>{t('offline')}</p></Card><SearchField value={q} onChange={setQ} placeholder={t('search')}/>{loading&&!data?<p>…</p>:list.length===0?<EmptyState icon="materials" title={t('empty')}/>:list.map(m=><MaterialCard key={m.id} material={m} t={t}/>)}</div>{show&&<MaterialForm onClose={()=>setShow(false)}/>}</Screen>; }
+function MaterialCard({material:m,t}:{material:Material;t:(k:any)=>string}) { return <Card><div className="row row--between"><div><strong>{m.name}</strong><p className="text-muted">{m.size??m.unit}{m.seller?` · ${m.seller}`:''}</p></div><strong>{m.price===null?t('noPrice'):`${m.price.toLocaleString()} UZS`}</strong></div></Card>; }
+function MaterialForm({onClose}:{onClose:()=>void}) { const t=useT(estimateI18n); const [name,setName]=useState(''); const [unit,setUnit]=useState('m²'); const [price,setPrice]=useState(''); const [category,setCategory]=useState<MaterialCategory>('other'); const submit=async()=>{await createMaterial({name,unit,category,price:price?Number(price):null});onClose();}; return <div className="modal"><Card><TextField label={t('name')} value={name} onChange={setName}/><TextField label={t('unit')} value={unit} onChange={setUnit}/><NumberField label={t('price')} value={price} onChange={setPrice} unit="UZS"/><select value={category} onChange={e=>setCategory(e.target.value as MaterialCategory)}>{MATERIAL_TYPES.map(x=><option key={x.id} value={x.category}>{x.nameKey}</option>)}</select><div className="row"><Button onClick={()=>void submit()} disabled={!name.trim()}>{t('save')}</Button><Button variant="ghost" onClick={onClose}>×</Button></div></Card></div>; }

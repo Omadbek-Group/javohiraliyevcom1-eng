@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme: mirrors the dark background and surface tokens in tokens.css -->
+    <color name="usta_bg">#0A1322</color>
+    <color name="usta_nav_bar">#111D33</color>
+</resources>

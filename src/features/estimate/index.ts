@@ -1,8 +1,6 @@
-import { lazy } from 'react';
 import type { FeatureModule } from '../../core/feature';
 import { estimateI18n } from './i18n';
-
-const Placeholder = lazy(() => import('./Placeholder'));
+import Placeholder, { MaterialsScreen } from './Placeholder';
 
 export const estimateFeature: FeatureModule = {
   id: 'estimate',
@@ -10,7 +8,7 @@ export const estimateFeature: FeatureModule = {
   screens: {
     estimates: Placeholder,
     estimateDetail: Placeholder,
-    materials: Placeholder,
-    materialDetail: Placeholder,
+    materials: MaterialsScreen,
+    materialDetail: MaterialsScreen,
   },
 };
