@@ -6,6 +6,7 @@ import { syncRooms } from '../model/rooms';
 import { OPENING_PRESETS, sameSelection, type Selection } from '../model/types';
 import { addOpening, addRectRoom, addWall, findOpeningOffset, moveWall, nearestWall, slideOpening } from '../model/wallOps';
 import { moveElementTo } from '../model/elementOps';
+import { moveRoom } from '../model/roomOps';
 import { roomAt } from '../model/rooms';
 
 export type Tool = 'select' | 'wall' | 'room' | 'door' | 'window';
@@ -97,7 +98,7 @@ export function PlanCanvas({ house, floorId, tool, selection, view, onView, onSe
     if (tool === 'door' || tool === 'window') { placeOpening(p); return; }
     const hit = hitTest(p);
     onSelect(hit);
-    if (hit && (hit.kind === 'wall' || hit.kind === 'opening' || hit.kind === 'furniture') && sameSelection(hit, selection)) {
+    if (hit && (hit.kind === 'wall' || hit.kind === 'opening' || hit.kind === 'furniture' || hit.kind === 'room') && sameSelection(hit, selection)) {
       setDrag({ kind: 'move', sel: hit, last: snapPoint(p, SNAP), key: `move:${hit.id}:${Date.now()}` });
     } else if (!hit) setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, start: view });
   };
@@ -125,6 +126,7 @@ export function PlanCanvas({ house, floorId, tool, selection, view, onView, onSe
     try {
       if (drag.sel.kind === 'wall') onChange(moveWall(house, drag.sel.id, d), drag.key);
       else if (drag.sel.kind === 'furniture') onChange(moveElementTo(house, drag.sel, p), drag.key);
+      else if (drag.sel.kind === 'room') onChange(moveRoom(house, drag.sel.id, d), drag.key);
       else if (drag.sel.kind === 'opening') {
         const op = house.openings.find((o) => o.id === drag.sel.id);
         const near = op && nearestWall(house, floorId, p, 5);

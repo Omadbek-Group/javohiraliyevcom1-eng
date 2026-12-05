@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { projectsRepo } from '../../core/db';
 import { useFormat } from '../../core/format';
 import { polygonArea } from '../../core/geometry';
 import { common, useT } from '../../core/i18n';
 import type { Vec2 } from '../../core/model';
 import { ensurePermission, permissionDeniedMessage } from '../../core/permissions';
-import { navigate } from '../../core/router';
 import { Button, Notice, NumberField, Screen, toast } from '../../core/ui';
 import { validateNumber, validationMessage } from '../../core/validation';
-import { houseFromRoomScan } from '../studio/convert';
 import { scanI18n } from './i18n';
 import { ceilingHeight, floorPoint, roomFromCorners, roomFromWalls, type WallDistances } from './quick';
+import { SaveScanActions } from './SaveScan';
 import { useCameraRay } from './useCameraRay';
 import './quick.css';
 
@@ -111,7 +109,6 @@ function ScanReadout({ plan, live, count, ceiling }: ScanReadoutProps) {
 
 export function QuickScanScreen() {
   const t = useT(scanI18n);
-  const tc = useT(common);
   const f = useFormat();
   const video = useRef<HTMLVideoElement>(null);
   const [raw, setRaw] = useState('1,4');
@@ -120,7 +117,6 @@ export function QuickScanScreen() {
   const [corners, setCorners] = useState<Vec2[]>([]);
   const [walls, setWalls] = useState<number[]>([]);
   const [ceiling, setCeiling] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
   const { live, sensors, heading, read } = useCameraRay(scanning);
   useCamera(video, scanning, () => {
     toast.error(t('quick.noCamera'));
@@ -161,19 +157,10 @@ export function QuickScanScreen() {
     setMode('floor');
   };
   const undo = () => (tiltOnly ? setWalls((w) => w.slice(0, -1)) : setCorners((c) => c.slice(0, -1)));
-  const finish = async () => {
+  const buildRoom = () => {
     const room = tiltOnly ? wallRoom : roomFromCorners(corners, ceiling ?? DEFAULT_CEILING_M);
-    if (!room) return toast.error(t('quick.tooSmall'));
-    setBusy(true);
-    try {
-      const house = houseFromRoomScan(room);
-      const project = await projectsRepo.create({ name: t('projectName'), type: 'apartment', status: 'planning', archived: false, totalArea: polygonArea(room.polygon), floorsCount: 1, house });
-      navigate('studioEditor', { projectId: project.id });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : tc('error.generic'));
-    } finally {
-      setBusy(false);
-    }
+    if (!room) toast.error(t('quick.tooSmall'));
+    return room;
   };
 
   if (!scanning)
@@ -205,7 +192,7 @@ export function QuickScanScreen() {
               {mode === 'floor' ? t('quick.measureCeiling') : t('quick.backToCorners')}
             </Button>
           </div>
-          <Button block variant="secondary" icon="cube" loading={busy} onClick={() => void finish()} disabled={!canFinish}>{t('quick.finish')}</Button>
+          <SaveScanActions getRoom={buildRoom} disabled={!canFinish} />
         </div>
       }
     >

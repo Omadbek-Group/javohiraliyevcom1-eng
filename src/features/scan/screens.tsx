@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiErrorMessage, isBackendConfigured } from '../../core/api';
-import { projectsRepo } from '../../core/db';
 import { pickFile } from '../../core/files';
 import { formatFileSize, useFormat } from '../../core/format';
 import { polygonArea } from '../../core/geometry';
@@ -9,9 +8,9 @@ import type { RoomScanResult } from '../../core/model';
 import { navigate, useParams, useRoute } from '../../core/router';
 import { Badge, Button, Card, EmptyState, ListGroup, ListItem, Notice, NumberField, PageSkeleton, ProgressBar, Screen, Select, Switch, toast } from '../../core/ui';
 import { validateNumber, validationMessage } from '../../core/validation';
-import { houseFromRoomScan } from '../studio/convert';
 import { cancelJob, fetchCapabilities, fetchJob, fetchResult, scanErrorCode, TERMINAL, uploadScan, type ReferenceKind, type ScanCapabilities, type ScanJob } from './api';
 import { scanI18n } from './i18n';
+import { SaveScanActions } from './SaveScan';
 
 const POLL_MS = 2500;
 const LOW_CONFIDENCE = 0.5;
@@ -202,25 +201,10 @@ export function ScanResultScreen() {
   const { jobId } = useParams<'scanResult'>();
   const [result, setResult] = useState<RoomScanResult | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     fetchResult(jobId).then(setResult, setError);
   }, [jobId]);
-
-  const openStudio = async () => {
-    if (!result) return;
-    setBusy(true);
-    try {
-      const house = houseFromRoomScan(result);
-      const project = await projectsRepo.create({ name: t('projectName'), type: 'apartment', status: 'planning', archived: false, totalArea: polygonArea(result.polygon), floorsCount: 1, house });
-      navigate('studioEditor', { projectId: project.id });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : tc('error.generic'));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   if (!result) return <Screen title={t('result')}>{error ? <Notice tone="danger">{apiErrorMessage(error)}</Notice> : <PageSkeleton />}</Screen>;
   return (
@@ -231,9 +215,11 @@ export function ScanResultScreen() {
           <ListItem icon="area" title={t('area')} trailing={`${f.number(polygonArea(result.polygon), 2)} m²`} />
           <ListItem icon="ruler" title={t('height')} trailing={result.height === null ? t('unknown') : `${f.number(result.height, 2)} ${tc('unit.m')}`} />
           <ListItem icon="wall" title={t('walls')} trailing={String(result.polygon.length)} />
+          <ListItem icon="door" title={t('doors')} trailing={String(result.openings.filter((o) => o.kind === 'door').length)} />
+          <ListItem icon="window" title={t('windows')} trailing={String(result.openings.filter((o) => o.kind === 'window').length)} />
           <ListItem icon="checkCircle" title={t('confidence')} trailing={f.percent(result.confidence)} />
         </ListGroup>
-        <Button block icon="cube" loading={busy} onClick={() => void openStudio()}>{t('openStudio')}</Button>
+        <SaveScanActions getRoom={() => result} />
       </div>
     </Screen>
   );

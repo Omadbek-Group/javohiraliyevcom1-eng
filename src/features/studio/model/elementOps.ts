@@ -12,6 +12,7 @@ import type {
   Stair,
   Vec2,
 } from '../../../core/model';
+import { rotateRoom } from './roomOps';
 import { deleteOpening, deleteWall, EditError, touch } from './wallOps';
 import type { Selection } from './types';
 
@@ -160,6 +161,10 @@ export function elementAnchor(house: HouseModel, sel: Selection): Vec2 | null {
       const f = house.site.fences.find((x) => x.id === sel.id);
       return f ? polygonCentroid(f.points) : null;
     }
+    case 'room': {
+      const r = house.rooms.find((x) => x.id === sel.id);
+      return r ? polygonCentroid(r.polygon) : null;
+    }
     default:
       return null;
   }
@@ -187,7 +192,7 @@ export function moveElementTo(house: HouseModel, sel: Selection, to: Vec2): Hous
   }
 }
 
-export const canRotate = (sel: Selection | null): boolean => !!sel && ['furniture', 'stair', 'site', 'balcony', 'fence'].includes(sel.kind);
+export const canRotate = (sel: Selection | null): boolean => !!sel && ['furniture', 'stair', 'site', 'balcony', 'fence', 'room'].includes(sel.kind);
 export const canDuplicate = (sel: Selection | null): boolean => !!sel && ['furniture', 'stair', 'site', 'fence'].includes(sel.kind);
 
 export function rotateElement(house: HouseModel, sel: Selection, delta: number): HouseModel {
@@ -204,6 +209,8 @@ export function rotateElement(house: HouseModel, sel: Selection, delta: number):
       return touch({ ...house, balconies: house.balconies.map((b) => (b.id === sel.id ? { ...b, polygon: b.polygon.map((p) => rotateAround(p, c, delta)), wallId: undefined } : b)) });
     case 'fence':
       return touch({ ...house, site: { ...house.site, fences: house.site.fences.map((f) => (f.id === sel.id ? { ...f, points: f.points.map((p) => rotateAround(p, c, delta)) } : f)) } });
+    case 'room':
+      return rotateRoom(house, sel.id, delta);
     default:
       return house;
   }

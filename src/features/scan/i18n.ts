@@ -20,6 +20,9 @@ export const scanI18n = defineNamespace('scan', {
     failed: 'Qayta ishlab boʻlmadi ({code}). Yangi video bilan urinib koʻring.',
     result: 'Skan natijasi', area: 'Pol maydoni', height: 'Shift balandligi', walls: 'Devorlar soni', confidence: 'Ishonchlilik',
     unknown: 'Aniqlanmadi', openStudio: '3D Studioda ochish', projectName: 'Skan qilingan xona',
+    doors: 'Eshiklar', windows: 'Derazalar', addToProject: 'Mavjud loyihaga qoʻshish', pickProject: 'Xonani qaysi loyihaga qoʻshamiz?',
+    noProjects: 'Hali 3D loyiha yoʻq — avval «3D Studioda ochish»ni bosing.', joinedByDoor: 'Xona eshik orqali qoʻshni xonaga ulandi',
+    placedBeside: 'Mos eshik topilmadi — xona yoniga qoʻyildi. Studioda xonani tanlab suring yoki burang.',
     lowConfidence: 'Ishonchlilik past — oʻlchamlarni Studioda tekshiring.',
     quick: {
       open: 'Tezkor skaner (kutishsiz)', title: 'Tezkor xona skaneri',
@@ -54,6 +57,9 @@ export const scanI18n = defineNamespace('scan', {
     failed: 'Не удалось обработать ({code}). Попробуйте другое видео.',
     result: 'Результат скана', area: 'Площадь пола', height: 'Высота потолка', walls: 'Количество стен', confidence: 'Достоверность',
     unknown: 'Не определено', openStudio: 'Открыть в 3D Studio', projectName: 'Отсканированная комната',
+    doors: 'Двери', windows: 'Окна', addToProject: 'Добавить в существующий проект', pickProject: 'В какой проект добавить комнату?',
+    noProjects: 'Пока нет 3D-проектов — сначала нажмите «Открыть в 3D Studio».', joinedByDoor: 'Комната присоединена через дверь',
+    placedBeside: 'Подходящая дверь не найдена — комната поставлена рядом. В Studio выберите комнату и перетащите или поверните её.',
     lowConfidence: 'Низкая достоверность — проверьте размеры в Studio.',
     quick: {
       open: 'Быстрый сканер (без ожидания)', title: 'Быстрый сканер комнаты',
@@ -88,6 +94,9 @@ export const scanI18n = defineNamespace('scan', {
     failed: 'Processing failed ({code}). Try again with a new video.',
     result: 'Scan result', area: 'Floor area', height: 'Ceiling height', walls: 'Walls', confidence: 'Confidence',
     unknown: 'Not detected', openStudio: 'Open in 3D Studio', projectName: 'Scanned room',
+    doors: 'Doors', windows: 'Windows', addToProject: 'Add to an existing project', pickProject: 'Add the room to which project?',
+    noProjects: 'No 3D projects yet — tap “Open in 3D Studio” first.', joinedByDoor: 'Room joined through its doorway',
+    placedBeside: 'No matching door found — the room was placed alongside. In Studio select the room, then drag or rotate it.',
     lowConfidence: 'Low confidence — check the dimensions in Studio.',
     quick: {
       open: 'Quick scanner (no waiting)', title: 'Quick room scanner',
