@@ -17,7 +17,10 @@ import {
   Button, Card, EmptyState, IconButton, ListGroup, ListItem, Notice, Screen, SearchField, SectionHeader, Select, Switch,
   TextField, confirmDialog, toast,
 } from '../../core/ui';
-import { saveProfile, setUserRole, useProfile } from './data/profile';
+import { saveProfile, setAvatar, setUserRole, useAvatarUrl, useProfile } from './data/profile';
+import { authToken } from '../../core/api';
+import { ensurePermission, permissionDeniedMessage } from '../../core/permissions';
+import { logout } from '../masters/api';
 import { toolsForRole } from './home/tools';
 import { CalcIllustration, CostsIllustration, ScanIllustration, StudioIllustration } from './illustrations/SlideIllustrations';
 import { LanguagePicker, RolePicker } from './onboarding/pickers';
@@ -26,6 +29,7 @@ import { uz } from './locales/uz';
 import './shell.css';
 
 const APP_VERSION = '1.0.0';
+const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const SLIDES = [
   { id: 'calc', Art: CalcIllustration },
   { id: 'studio', Art: StudioIllustration },
@@ -278,6 +282,43 @@ export function Profile() {
   const { data: profile } = useProfile();
   const theme = useSettings((s) => s.theme);
   const [form, setForm] = useState<{ name: string; phone: string; city: string } | null>(null);
+  const [signedIn, setSignedIn] = useState(() => Boolean(authToken.get()));
+  const avatarUrl = useAvatarUrl(profile?.avatarMediaId);
+
+  const pickAvatar = async (camera: boolean) => {
+    const permission = await ensurePermission(camera ? 'camera' : 'photos');
+    if (permission === 'denied') toast.error(permissionDeniedMessage());
+    if (permission !== 'granted') return;
+    const file = await pickFile(AVATAR_TYPES.join(','), camera ? { capture: 'user' } : {});
+    if (!file) return;
+    if (!AVATAR_TYPES.includes(file.type)) {
+      toast.error(t('profile.avatar.invalid'));
+      return;
+    }
+    try {
+      await setAvatar(file);
+      toast.success(t('profile.avatar.saved'));
+    } catch {
+      toast.error(t('profile.avatar.error'));
+    }
+  };
+
+  const removeAvatar = async () => {
+    try {
+      await setAvatar(null);
+      toast.success(t('profile.avatar.removed'));
+    } catch {
+      toast.error(t('profile.avatar.error'));
+    }
+  };
+
+  const signOut = async () => {
+    const ok = await confirmDialog({ title: t('profile.account.signOutTitle'), message: t('profile.account.signOutMessage'), confirmLabel: t('profile.account.signOut') });
+    if (!ok) return;
+    logout();
+    setSignedIn(false);
+    toast.success(t('profile.account.signedOut'));
+  };
 
   const save = async () => {
     if (!form) return;
@@ -290,11 +331,20 @@ export function Profile() {
     <Screen title={t('profile.title')}>
       <Card>
         <div className="row">
-          <LogoMark size={48} />
+          {avatarUrl ? (
+            <img src={avatarUrl} alt={t('profile.avatar.title')} width={48} height={48} style={{ borderRadius: '50%', objectFit: 'cover' }} />
+          ) : (
+            <LogoMark size={48} />
+          )}
           <div>
             <h2>{profile?.name || t('profile.guest')}</h2>
             <small className="text-muted">{[profile?.phone, profile?.city].filter(Boolean).join(' · ') || t('profile.localOnly')}</small>
           </div>
+        </div>
+        <div className="row row--wrap">
+          <Button size="sm" variant="outline" icon="camera" onClick={() => void pickAvatar(true)}>{t('profile.avatar.take')}</Button>
+          <Button size="sm" variant="outline" icon="image" onClick={() => void pickAvatar(false)}>{t('profile.avatar.choose')}</Button>
+          {profile?.avatarMediaId && <Button size="sm" variant="ghost" onClick={() => void removeAvatar()}>{t('profile.avatar.remove')}</Button>}
         </div>
         {form ? (
           <div className="stack">
@@ -331,7 +381,11 @@ export function Profile() {
         <ListItem icon="info" title={t('profile.links.about')} chevron onPress={() => navigate('about')} />
       </ListGroup>
       <ListGroup title={t('profile.sections.account')}>
-        <ListItem icon="lock" title={t('profile.account.signIn')} subtitle={t('profile.account.signInHint')} chevron onPress={() => navigate('login')} />
+        {signedIn ? (
+          <ListItem icon="lock" title={t('profile.account.signOut')} onPress={() => void signOut()} />
+        ) : (
+          <ListItem icon="lock" title={t('profile.account.signIn')} subtitle={t('profile.account.signInHint')} chevron onPress={() => navigate('login')} />
+        )}
       </ListGroup>
     </Screen>
   );

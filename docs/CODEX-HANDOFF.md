@@ -14,6 +14,14 @@ Qoidalar: soxta ma'lumot/AI/progress yo'q, ishlamaydigan tugma yo'q, servis ulan
 6. docs/FEATURES.md (o'zbekcha): ishlayotgan funksiyalar, tashqi servis talab qiladiganlar (ANTHROPIC_API_KEY — AI Arxitektor; IMAGE_PROVIDER/IMAGE_API_KEY — AI Remont; COLMAP_PATH + GPU server — Smart Scan; ochiq backend + SECRET_KEY — Ustalar markazi), APK o'rnatish, backendni ishga tushirish.
 7. `git add -A && git commit -m "fix: ..."`.
 
+## v1.0.0 dan keyin qolgan aniq kamchiliklar
+- Shell: profil rasmi va hisobdan chiqish tugmasi yo'q; 12 ta shell ekrani tezkor qayta yozilgan — telefonda ko'rib chiq.
+- PDF/Excel eksport sarlavhalari va Qurilish jarayoni (Progress) ekrani faqat o'zbekcha — ru/en qo'sh.
+- AI Arxitektor: taxminiy smeta bo'limi olib tashlangan (estimateParams.ts qolgan) — qayta ula.
+- Ustalar: portfel rasmini yuklash UI yo'q. Aqlli metr: faqat metrik birliklar.
+- `dist-recovered/` papkasini repodan o'chir (`git rm -r dist-recovered`), `src/features/projects/Placeholder.tsx` nomini mazmuniga mos o'zgartir.
+- Release (imzolangan) APK yo'q, faqat debug.
+
 ## Ma'lum xavfli joylar (avval shularni tekshir)
 - 3D Studio va Smart Scan/Aqlli metr/Ustalar/Materiallar ekranlari tezkor rejimda (alohida reviewsiz) yozilgan — xatolar bo'lishi mumkin.
 - Kalkulyator formulalari mustaqil tekshirilmagan: g'isht, beton aralashmasi, tom maydoni (qiyalik bilan), kafel/laminat qadoqlari, sotix = 100 m².

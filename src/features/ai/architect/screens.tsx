@@ -11,6 +11,7 @@ import { aiErrorMessage, requestArchitect } from '../api';
 import { aiI18n } from '../i18n';
 import { AiGate, Waiting } from '../shared';
 import { HOUSE_STYLES, MAX_DESCRIPTION, type Concept, type FloorPlan } from '../types';
+import { EstimateSection } from './EstimateSection';
 import { buildConceptHouse } from './house';
 import { draftToRequest, type DraftErrors } from './request';
 import { draftStore, loadArchitectResult, saveArchitectResult, type ArchitectDraft } from './store';
@@ -151,11 +152,11 @@ export function ArchitectResultScreen() {
   const c = concepts[Math.min(Number(index), concepts.length - 1)]!;
   const area = c.floors.reduce((s, fl) => s + fl.rooms.reduce((a, r) => a + r.width * r.depth, 0), 0);
   const plan = c.floors[Math.min(floor, c.floors.length - 1)];
+  const house = buildConceptHouse(c, (n) => t('result.floorName', { n: n + 1 }));
 
   const create = async () => {
     setBusy(true);
     try {
-      const house = buildConceptHouse(c, (n) => t('result.floorName', { n: n + 1 }));
       const p = await projectsRepo.create({ name: c.title, type: 'house', status: 'planning', archived: false, totalArea: Math.round(area), floorsCount: c.floors.length, notes: `${c.summary}\n\n${stored.description}`, house });
       toast.success(t('result.created'));
       navigate('studioEditor', { projectId: p.id });
@@ -215,6 +216,7 @@ export function ArchitectResultScreen() {
         <ListGroup>
           {c.materials.map((m, i) => <ListItem key={i} title={m.name} subtitle={`${t(`result.materialCategories.${m.category}`)}${m.note ? ` · ${m.note}` : ''}`} />)}
         </ListGroup>
+        <EstimateSection house={house} />
         <Notice>{t('result.stairsNote')}</Notice>
         <Card>
           <p className="text-muted">{t('result.createHint')}</p>

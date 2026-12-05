@@ -7,7 +7,7 @@ import type { QuantityParams, QuantityPriceKey } from '../../estimate/quantities
  * (raw field text, persisted on this device). Nothing is pre-filled with prices.
  */
 
-export const PRICE_KEYS: readonly QuantityPriceKey[] = ['brick', 'floorCovering', 'paint', 'roofing'];
+export const PRICE_KEYS: readonly QuantityPriceKey[] = ['brick', 'mortar', 'floorCovering', 'paint', 'roofing'];
 
 export interface EstimateInputs {
   brickLength: string;

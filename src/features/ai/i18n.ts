@@ -35,6 +35,14 @@ export const aiI18n = defineNamespace('ai', {
       submit: 'Konsept yaratish', generating: 'AI rejalarni chizmoqda…', generatingHint: 'Har bir variantning geometriyasi tekshiriladi. Odatda 1–3 daqiqa davom etadi.',
       lastResult: 'Oxirgi natija', lastResultBody: '{count} ta variant · {date}', fixErrors: 'Belgilangan maydonlarni tuzating',
     },
+estimate: {
+      title: 'Taxminiy smeta', note: 'Hisob konsept oʻlchamlari boʻyicha taxminiy. Narxlarni oʻzingiz kiriting — ilova narx oʻylab topmaydi.',
+      brickLength: 'Gʻisht uzunligi', brickWidth: 'Gʻisht eni', brickHeight: 'Gʻisht balandligi', joint: 'Chok qalinligi', standardBrick: 'Oddiy gʻisht 250×120×65, chok 10 mm',
+      paintCoverage: 'Boʻyoq sarfi', paintCoats: 'Qatlamlar soni', waste: 'Zaxira',
+      bricks: 'Gʻisht', floorCovering: 'Pol qoplamasi', paint: 'Boʻyoq', roofing: 'Tom qoplamasi', needsInput: 'Parametr kiriting',
+      prices: 'Birlik narxlari', price: { brick: 'Gʻisht (1 dona)', mortar: 'Qorishma (1 m³)', floorCovering: 'Pol qoplamasi (1 m²)', paint: 'Boʻyoq (1 l)', roofing: 'Tom qoplamasi (1 m²)', foundation: 'Poydevor betoni (1 m³)' },
+      missingPrices: 'Jami summani hisoblash uchun narxlarni kiriting: {list}', total: 'Taxminiy jami', invalid: 'Notoʻgʻri qiymat',
+    },
     result: {
       title: 'AI konsept', variant: 'Variant {n}', repaired: 'AI javobi geometriya tekshiruvidan soʻng avtomatik tuzatildi.',
       view2d: '2D reja', view3d: '3D model', viewLabel: 'Koʻrinish', floorName: '{n}-qavat',
@@ -98,6 +106,14 @@ export const aiI18n = defineNamespace('ai', {
       submit: 'Создать концепт', generating: 'ИИ рисует планы…', generatingHint: 'Геометрия каждого варианта проверяется. Обычно занимает 1–3 минуты.',
       lastResult: 'Последний результат', lastResultBody: 'Вариантов: {count} · {date}', fixErrors: 'Исправьте отмеченные поля',
     },
+estimate: {
+      title: 'Ориентировочная смета', note: 'Расчёт приблизительный, по размерам концепта. Цены вводите сами — приложение их не придумывает.',
+      brickLength: 'Длина кирпича', brickWidth: 'Ширина кирпича', brickHeight: 'Высота кирпича', joint: 'Толщина шва', standardBrick: 'Одинарный кирпич 250×120×65, шов 10 мм',
+      paintCoverage: 'Расход краски', paintCoats: 'Число слоёв', waste: 'Запас',
+      bricks: 'Кирпич', floorCovering: 'Напольное покрытие', paint: 'Краска', roofing: 'Кровля', needsInput: 'Введите параметры',
+      prices: 'Цены за единицу', price: { brick: 'Кирпич (1 шт)', mortar: 'Раствор (1 м³)', floorCovering: 'Напольное покрытие (1 м²)', paint: 'Краска (1 л)', roofing: 'Кровля (1 м²)', foundation: 'Бетон фундамента (1 м³)' },
+      missingPrices: 'Чтобы посчитать итог, введите цены: {list}', total: 'Ориентировочный итог', invalid: 'Неверное значение',
+    },
     result: {
       title: 'ИИ-концепт', variant: 'Вариант {n}', repaired: 'Ответ ИИ автоматически исправлен после проверки геометрии.',
       view2d: '2D-план', view3d: '3D-модель', viewLabel: 'Вид', floorName: '{n}-й этаж',
@@ -160,6 +176,14 @@ export const aiI18n = defineNamespace('ai', {
       privacy: 'The description and requirements are sent via the USTA360 server to Anthropic Claude. Do not include personal data.',
       submit: 'Create concept', generating: 'The AI is drawing plans…', generatingHint: 'Every variant’s geometry is checked. Usually takes 1–3 minutes.',
       lastResult: 'Last result', lastResultBody: '{count} variants · {date}', fixErrors: 'Fix the highlighted fields',
+    },
+estimate: {
+      title: 'Approximate estimate', note: 'Approximate, based on the concept dimensions. Enter prices yourself — the app never invents them.',
+      brickLength: 'Brick length', brickWidth: 'Brick width', brickHeight: 'Brick height', joint: 'Joint thickness', standardBrick: 'Standard brick 250×120×65, 10 mm joint',
+      paintCoverage: 'Paint coverage', paintCoats: 'Coats', waste: 'Reserve',
+      bricks: 'Bricks', floorCovering: 'Floor covering', paint: 'Paint', roofing: 'Roofing', needsInput: 'Enter parameters',
+      prices: 'Unit prices', price: { brick: 'Brick (1 pc)', mortar: 'Mortar (1 m³)', floorCovering: 'Floor covering (1 m²)', paint: 'Paint (1 l)', roofing: 'Roofing (1 m²)', foundation: 'Foundation concrete (1 m³)' },
+      missingPrices: 'Enter prices to compute the total: {list}', total: 'Approximate total', invalid: 'Invalid value',
     },
     result: {
       title: 'AI concept', variant: 'Variant {n}', repaired: 'The AI answer was auto-corrected after the geometry check.',

@@ -4,8 +4,9 @@ import { useFormat } from '../../core/format';
 import { common, useT } from '../../core/i18n';
 import { goBack, navigate, useParams } from '../../core/router';
 import { Badge, Button, Card, EmptyState, ListGroup, ListItem, Notice, NumberField, PageSkeleton, Screen, SearchField, SectionHeader, Segmented, Select, TextField, toast } from '../../core/ui';
-import { addReview, authStatus, getMaster, getMe, getOwnMaster, listMasters, login, logout, mastersErrorMessage, PROFESSIONS, REGIONS, register, saveOwnMaster, type MasterDetail, type MasterFilter, type MasterInput, type MasterSort, type MasterSummary, type User } from './api';
+import { addReview, authStatus, deletePhoto, getMaster, MAX_PHOTO_BYTES, MAX_PHOTOS, PHOTO_TYPES, photoUrl, uploadPhoto, getMe, getOwnMaster, listMasters, login, logout, mastersErrorMessage, PROFESSIONS, REGIONS, register, saveOwnMaster, type MasterDetail, type MasterFilter, type MasterInput, type MasterSort, type MasterSummary, type User } from './api';
 import { mastersI18n } from './i18n';
+import { pickFile } from '../../core/files';
 
 const SORTS: readonly MasterSort[] = ['rating', 'experience', 'recent'];
 const SEARCH_DEBOUNCE_MS = 350;
@@ -116,6 +117,7 @@ export function MasterDetailScreen() {
         </ListGroup>
         {m.bio && <Card><p className="text-body">{m.bio}</p></Card>}
         {m.is_own && <Button variant="outline" icon="edit" onClick={() => navigate('masterRegister')}>{t('myProfile')}</Button>}
+        <Portfolio master={m} onChange={() => getMaster(id).then(setM, (e: unknown) => toast.error(mastersErrorMessage(e)))} />
         <SectionHeader title={t('reviews', { n: m.reviews_count })} />
         {m.reviews.length === 0 && <p className="text-muted">{t('noReviews')}</p>}
         {m.reviews.map((r) => (
@@ -139,6 +141,58 @@ export function MasterDetailScreen() {
           ))}
       </div>
     </Screen>
+  );
+}
+
+/** Portfolio photos; the owner can add (type/size checked before upload) and delete them. */
+function Portfolio({ master, onChange }: { master: MasterDetail; onChange: () => void }) {
+  const t = useT(mastersI18n);
+  const [progress, setProgress] = useState<number | null>(null);
+  const photos = master.photos ?? [];
+  if (!master.is_own && photos.length === 0) return null;
+
+  const add = async () => {
+    const file = await pickFile(PHOTO_TYPES.join(','));
+    if (!file) return;
+    if (!PHOTO_TYPES.includes(file.type)) return void toast.error(t('err.unsupported_image_type'));
+    if (file.size > MAX_PHOTO_BYTES) return void toast.error(t('err.photo_too_large'));
+    setProgress(0);
+    try {
+      await uploadPhoto(file, setProgress);
+      toast.success(t('photoAdded'));
+      onChange();
+    } catch (e) {
+      toast.error(mastersErrorMessage(e));
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  const remove = async (photoId: string) => {
+    try {
+      await deletePhoto(photoId);
+      onChange();
+    } catch (e) {
+      toast.error(mastersErrorMessage(e));
+    }
+  };
+
+  return (
+    <>
+      <SectionHeader title={t('photos')} />
+      {photos.length === 0 && <p className="text-muted">{t('noPhotos')}</p>}
+      <div className="grid-2">
+        {photos.map((p) => (
+          <div key={p.id} className="stack stack--sm">
+            <img src={photoUrl(p.id)} alt={t('photoAlt')} loading="lazy" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 12 }} />
+            {master.is_own && <Button size="sm" variant="ghost" icon="trash" onClick={() => void remove(p.id)}>{t('deletePhoto')}</Button>}
+          </div>
+        ))}
+      </div>
+      {master.is_own && photos.length < MAX_PHOTOS && (
+        <Button variant="outline" icon="image" loading={progress !== null} onClick={() => void add()}>{t('addPhoto')}</Button>
+      )}
+    </>
   );
 }
 

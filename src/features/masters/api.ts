@@ -1,4 +1,4 @@
-import { ApiError, apiErrorMessage, apiRequest, authToken } from '../../core/api';
+import { ApiError, apiErrorMessage, apiRequest, apiUpload, authToken, getBaseUrl } from '../../core/api';
 import { translate } from '../../core/i18n';
 import { mastersI18n } from './i18n';
 
@@ -30,6 +30,7 @@ export interface MasterDetail extends MasterSummary {
   is_own: boolean;
   reviews: { id: string; author_name: string; rating: number; text: string; created_at: number; is_own: boolean }[];
   viewer_has_reviewed: boolean;
+  photos: { id: string; created_at: number }[];
 }
 export interface MasterInput {
   name: string;
@@ -59,6 +60,18 @@ export const getOwnMaster = () => apiRequest<MasterDetail>('/api/masters/me');
 export const saveOwnMaster = (body: MasterInput) => apiRequest<MasterDetail>('/api/masters/me', { method: 'PUT', body });
 export const addReview = (id: string, rating: number, text: string) =>
   apiRequest<MasterDetail>(`/api/masters/${encodeURIComponent(id)}/reviews`, { body: { rating, text } });
+
+/** Mirrors backend/app/masters/photos.py limits so bad files are rejected before upload. */
+export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+export const MAX_PHOTOS = 12;
+export const photoUrl = (id: string): string => `${getBaseUrl() ?? ''}/api/masters/photos/${encodeURIComponent(id)}`;
+export function uploadPhoto(file: File, onProgress?: (p: number) => void): Promise<{ id: string }> {
+  const form = new FormData();
+  form.append('file', file);
+  return apiUpload('/api/masters/me/photos', form, { onProgress });
+}
+export const deletePhoto = (id: string) => apiRequest<void>(`/api/masters/me/photos/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
 export const authStatus = () => apiRequest<{ configured: boolean }>('/api/auth/status', { timeoutMs: 8000 });
 export const getMe = () => apiRequest<User>('/api/auth/me');
