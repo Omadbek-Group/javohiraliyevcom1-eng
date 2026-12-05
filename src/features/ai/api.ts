@@ -1,4 +1,4 @@
-import { ApiError, apiErrorMessage, apiRequest, apiUpload } from '../../core/api';
+import { ApiError, WAKE_TIMEOUT_MS, apiErrorMessage, apiRequest, apiUpload } from '../../core/api';
 import { translate } from '../../core/i18n';
 import { aiI18n } from './i18n';
 import type { AiStatus, ArchitectRequest, ArchitectResponse, RemontResponse, RemontStyle } from './types';
@@ -10,7 +10,7 @@ const ARCHITECT_TIMEOUT_MS = 7 * 60_000;
 const REMONT_TIMEOUT_MS = 6 * 60_000;
 
 export const fetchAiStatus = (signal?: AbortSignal): Promise<AiStatus> =>
-  apiRequest<AiStatus>('/api/ai/status', { timeoutMs: 8000, signal });
+  apiRequest<AiStatus>('/api/ai/status', { timeoutMs: WAKE_TIMEOUT_MS, signal });
 
 export const requestArchitect = (body: ArchitectRequest, signal?: AbortSignal): Promise<ArchitectResponse> =>
   apiRequest<ArchitectResponse>('/api/ai/architect', { body, timeoutMs: ARCHITECT_TIMEOUT_MS, signal });

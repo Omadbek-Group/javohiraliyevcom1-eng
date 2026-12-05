@@ -1,4 +1,4 @@
-import { ApiError, apiRequest, apiUpload } from '../../core/api';
+import { ApiError, WAKE_TIMEOUT_MS, apiRequest, apiUpload } from '../../core/api';
 import type { RoomScanResult } from '../../core/model';
 
 /** Client for /api/scan (backend/app/routers/scan.py). */
@@ -25,7 +25,7 @@ export interface ScanJob {
 
 export const TERMINAL: readonly JobState[] = ['done', 'failed', 'cancelled'];
 
-export const fetchCapabilities = (signal?: AbortSignal) => apiRequest<ScanCapabilities>('/api/scan/capabilities', { timeoutMs: 8000, signal });
+export const fetchCapabilities = (signal?: AbortSignal) => apiRequest<ScanCapabilities>('/api/scan/capabilities', { timeoutMs: WAKE_TIMEOUT_MS, signal });
 export const fetchJob = (id: string, signal?: AbortSignal) => apiRequest<ScanJob>(`/api/scan/jobs/${encodeURIComponent(id)}`, { signal });
 export const cancelJob = (id: string) => apiRequest<ScanJob>(`/api/scan/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
 export const fetchResult = (id: string) => apiRequest<RoomScanResult>(`/api/scan/jobs/${encodeURIComponent(id)}/result`);

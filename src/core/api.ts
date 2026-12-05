@@ -34,6 +34,8 @@ export class ServerError extends ApiError {}
 export class ValidationApiError extends ApiError {}
 
 const DEFAULT_TIMEOUT_MS = 20_000;
+/** Free hosting sleeps when idle; the first request can take ~100 s while it wakes up. */
+export const WAKE_TIMEOUT_MS = 120_000;
 const AUTH_KEY = 'usta360.auth.v1';
 
 /** Session token from /api/auth (masters center). Stored locally; never a third-party secret. */
@@ -181,7 +183,7 @@ export interface HealthResponse {
 }
 
 export const checkHealth = (signal?: AbortSignal): Promise<HealthResponse> =>
-  apiRequest<HealthResponse>('/api/health', { timeoutMs: 8000, signal });
+  apiRequest<HealthResponse>('/api/health', { timeoutMs: WAKE_TIMEOUT_MS, signal });
 
 /** User-facing, localized message for any error thrown by the api client (or anything else). */
 export function apiErrorMessage(e: unknown): string {

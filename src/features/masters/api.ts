@@ -1,4 +1,4 @@
-import { ApiError, apiErrorMessage, apiRequest, apiUpload, authToken, getBaseUrl } from '../../core/api';
+import { ApiError, WAKE_TIMEOUT_MS, apiErrorMessage, apiRequest, apiUpload, authToken, getBaseUrl } from '../../core/api';
 import { translate } from '../../core/i18n';
 import { mastersI18n } from './i18n';
 
@@ -73,7 +73,7 @@ export function uploadPhoto(file: File, onProgress?: (p: number) => void): Promi
 }
 export const deletePhoto = (id: string) => apiRequest<void>(`/api/masters/me/photos/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
-export const authStatus = () => apiRequest<{ configured: boolean }>('/api/auth/status', { timeoutMs: 8000 });
+export const authStatus = () => apiRequest<{ configured: boolean }>('/api/auth/status', { timeoutMs: WAKE_TIMEOUT_MS });
 export const getMe = () => apiRequest<User>('/api/auth/me');
 
 async function session(path: string, body: object): Promise<User> {
