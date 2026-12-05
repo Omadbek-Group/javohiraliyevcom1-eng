@@ -60,3 +60,26 @@ def test_cloudflare_redesign_returns_png(monkeypatch):
     assert out.provider == "cloudflare" and out.variants[0].mime == "image/png"
     assert "/accounts/acc/ai/run/" in str(seen[0].url) and seen[0].headers["authorization"] == "Bearer t"
     get_settings.cache_clear()
+
+
+def test_cloudflare_falls_back_when_model_not_allowed(monkeypatch):
+    import cv2
+    import numpy as np
+
+    _settings(monkeypatch, CLOUDFLARE_ACCOUNT_ID="acc", CLOUDFLARE_API_TOKEN="t", IMAGE_API_URL="", IMAGE_PROVIDER="", IMAGE_MODEL="")
+    photo = cv2.imencode(".jpg", np.full((300, 300, 3), 128, np.uint8))[1].tobytes()
+    urls = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        urls.append(str(req.url))
+        if len(urls) == 1:
+            return httpx.Response(403, json={"errors": [{"code": 5018}]})
+        return httpx.Response(200, content=b"\x89PNG", headers={"content-type": "image/png"})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await images.redesign(photo, "image/jpeg", "modern", "", 1, client)
+
+    assert asyncio.run(run()).variants[0].mime == "image/png"
+    assert images.CF_MODELS[0] in urls[0] and images.CF_MODELS[1] in urls[1]
+    get_settings.cache_clear()
