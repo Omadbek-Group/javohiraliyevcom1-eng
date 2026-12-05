@@ -4,3 +4,34 @@
 .shell-grid .card { display: flex; flex-direction: column; gap: var(--space-1, 4px); }
 .shell-slide { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-3, 12px); }
 .shell-step { text-align: center; }
+
+/* onboarding progress dots */
+.shell-dots { display: flex; justify-content: center; gap: var(--s-2); padding-block: var(--s-3); }
+.shell-dot { width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--c-border-strong); transition: width var(--dur) var(--ease), background var(--dur) var(--ease); }
+.shell-dot.is-active { width: 24px; background: var(--c-primary); }
+
+/* language / role radio cards */
+.shell-choices { display: flex; flex-direction: column; gap: var(--s-3); }
+.shell-choice {
+  display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--touch);
+  padding: var(--s-3) var(--s-4); text-align: start; color: var(--c-text); font: inherit;
+  background: var(--c-surface); border: 1.5px solid var(--c-border); border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1); cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.shell-choice:active { transform: scale(var(--press-scale)); }
+.shell-choice:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.shell-choice.is-selected { border-color: var(--c-primary); background: var(--c-primary-soft); }
+.shell-choice__lead {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--r-md);
+  background: var(--c-surface-2); color: var(--c-primary);
+}
+.shell-choice__mark { font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.shell-choice__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.shell-choice__title { font-weight: var(--fw-semibold); }
+.shell-choice__subtitle { font-size: var(--fs-sm); color: var(--c-text-2); }
+.shell-choice__radio {
+  display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: var(--r-pill);
+  border: 2px solid var(--c-border-strong); color: var(--c-on-primary);
+}
+.shell-choice.is-selected .shell-choice__radio { border-color: var(--c-primary); background: var(--c-primary); }

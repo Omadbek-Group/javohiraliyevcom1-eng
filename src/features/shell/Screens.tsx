@@ -15,7 +15,7 @@ import { shareFile } from '../../core/share';
 import { DEFAULT_SETTINGS, updateSettings, useSettings, type Lang, type UserRole } from '../../core/settings';
 import {
   Button, Card, EmptyState, IconButton, ListGroup, ListItem, Notice, Screen, SearchField, SectionHeader, Select, Switch,
-  TextField, confirmDialog, toast,
+  TextField, confirmDialog, cx, toast,
 } from '../../core/ui';
 import { saveProfile, setAvatar, setUserRole, useAvatarUrl, useProfile } from './data/profile';
 import { authToken } from '../../core/api';
@@ -38,7 +38,6 @@ const SLIDES = [
 ] as const;
 const CALC_IDS = Object.keys(uz.calculators) as (keyof typeof uz.calculators)[];
 const FAQ_IDS = Object.keys(uz.help.faq) as (keyof typeof uz.help.faq)[];
-const OFFLINE_IDS = Object.keys(uz.onboarding.finish.offline) as (keyof typeof uz.onboarding.finish.offline)[];
 const INTEGRATIONS = Object.keys(uz.settings.server.integration) as (keyof typeof uz.settings.server.integration)[];
 
 const finishOnboarding = () => {
@@ -52,7 +51,7 @@ export function Onboarding() {
   const t = useT(shellI18n);
   const s = useSettings();
   const [step, setStep] = useState(0);
-  const total = SLIDES.length + 3;
+  const total = SLIDES.length + 2;
   const next = () => setStep((x) => x + 1);
   const back = step > 0 ? () => setStep((x) => x - 1) : undefined;
   const footer = (label = t('onboarding.next'), onClick = next) => (
@@ -64,7 +63,13 @@ export function Onboarding() {
 
   let body;
   if (step === 0) {
-    body = <LanguagePicker value={s.language} onChange={(language: Lang) => updateSettings({ language })} />;
+    body = (
+      <div className="stack">
+        <h1>{t('onboarding.language.title')}</h1>
+        <p className="text-muted">{t('onboarding.language.subtitle')}</p>
+        <LanguagePicker value={s.language} onChange={(language: Lang) => updateSettings({ language })} />
+      </div>
+    );
   } else if (step <= SLIDES.length) {
     const { id, Art } = SLIDES[step - 1]!;
     body = (
@@ -75,34 +80,24 @@ export function Onboarding() {
         <Button variant="ghost" onClick={() => setStep(SLIDES.length + 1)}>{t('onboarding.skip')}</Button>
       </div>
     );
-  } else if (step === SLIDES.length + 1) {
-    body = (
-      <div className="stack">
-        <p className="text-muted">{t('onboarding.role.subtitle')}</p>
-        <RolePicker value={s.role} onChange={(role: UserRole) => void setUserRole(role)} />
-        <Button variant="ghost" onClick={() => { void setUserRole(null); next(); }}>{t('onboarding.role.later')}</Button>
-      </div>
-    );
   } else {
     body = (
       <div className="stack">
-        <Logo textSize={28} />
         <h1>{t('onboarding.finish.title')}</h1>
-        <p className="text-muted">{t('onboarding.finish.body')}</p>
-        <ListGroup>
-          {OFFLINE_IDS.map((k) => <ListItem key={k} icon="checkCircle" title={t(`onboarding.finish.offline.${k}`)} />)}
-        </ListGroup>
-        <Button block variant="outline" onClick={() => { updateSettings({ onboardingDone: true }); resetTo('home'); navigate('login'); }}>
+        <p className="text-muted">{t('onboarding.role.subtitle')}</p>
+        <RolePicker value={s.role} onChange={(role: UserRole) => void setUserRole(role)} />
+        <Button variant="ghost" onClick={() => { updateSettings({ onboardingDone: true }); resetTo('home'); navigate('login'); }}>
           {t('onboarding.finish.signIn')}
         </Button>
-        <p className="text-muted">{t('onboarding.finish.signInHint')}</p>
       </div>
     );
   }
   const last = step === total - 1;
   return (
     <Screen noTopBar footer={footer(last ? t('onboarding.finish.guest') : undefined, last ? finishOnboarding : next)}>
-      <p className="text-muted shell-step">{t('onboarding.step', { current: step + 1, total })}</p>
+      <div className="shell-dots" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={step + 1} aria-label={t('onboarding.step', { current: step + 1, total })}>
+        {Array.from({ length: total }, (_, i) => <span key={i} className={cx('shell-dot', i === step && 'is-active')} />)}
+      </div>
       {body}
     </Screen>
   );
@@ -315,9 +310,12 @@ export function Profile() {
   const signOut = async () => {
     const ok = await confirmDialog({ title: t('profile.account.signOutTitle'), message: t('profile.account.signOutMessage'), confirmLabel: t('profile.account.signOut') });
     if (!ok) return;
-    logout();
+    if (signedIn) logout();
     setSignedIn(false);
     toast.success(t('profile.account.signedOut'));
+    // Local projects stay; the user returns to the welcome flow.
+    updateSettings({ onboardingDone: false });
+    resetTo('onboarding');
   };
 
   const save = async () => {
@@ -381,11 +379,11 @@ export function Profile() {
         <ListItem icon="info" title={t('profile.links.about')} chevron onPress={() => navigate('about')} />
       </ListGroup>
       <ListGroup title={t('profile.sections.account')}>
-        {signedIn ? (
-          <ListItem icon="lock" title={t('profile.account.signOut')} onPress={() => void signOut()} />
-        ) : (
-          <ListItem icon="lock" title={t('profile.account.signIn')} subtitle={t('profile.account.signInHint')} chevron onPress={() => navigate('login')} />
+        {!signedIn && (
+          <ListItem icon="user" title={t('profile.account.signIn')} subtitle={t('profile.account.signInHint')} chevron onPress={() => navigate('login')} />
         )}
+        <ListItem icon="logout" title={t('profile.account.signOut')} onPress={() => void signOut()} />
+
       </ListGroup>
     </Screen>
   );
