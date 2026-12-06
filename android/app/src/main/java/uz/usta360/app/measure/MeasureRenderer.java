@@ -47,6 +47,12 @@ final class MeasureRenderer implements GLSurfaceView.Renderer {
     private final List<Anchor> anchors = new ArrayList<>();
     private final float[] projection = new float[16];
     private final float[] view = new float[16];
+    private final ScanOpenings openings = new ScanOpenings();
+    private final boolean scan;
+    /** SCAN: wall under the reticle this frame (openings phase). */
+    private ScanOpenings.WallHit wallHit;
+    /** Camera forward on the floor (x, z) for the mini model. */
+    private final float[] heading = { 0f, -1f };
 
     private volatile Session session;
     private volatile int displayRotation;
@@ -68,6 +74,12 @@ final class MeasureRenderer implements GLSurfaceView.Renderer {
         this.listener = listener;
         this.controller = new MeasureController(options.mode, options.maxPoints, options.fixedCount());
         this.texts = new MeasureTexts(options);
+        this.scan = options.mode == MeasureOptions.Mode.SCAN;
+    }
+
+    /** SCAN: floor and ceiling are done, taps now mark doors / windows on the walls. */
+    private boolean openingsPhase() {
+        return scan && controller.canFinish();
     }
 
     void setSession(Session s, int rotation) {
@@ -91,6 +103,7 @@ final class MeasureRenderer implements GLSurfaceView.Renderer {
     }
 
     void undo() {
+        if (openingsPhase() && openings.undo()) return;
         int before = controller.size();
         if (controller.undo() && controller.size() < before && !anchors.isEmpty()) {
             anchors.remove(anchors.size() - 1).detach();
@@ -98,6 +111,7 @@ final class MeasureRenderer implements GLSurfaceView.Renderer {
     }
 
     void clear() {
+        openings.clear();
         controller.clear();
         for (Anchor a : anchors) a.detach();
         anchors.clear();
@@ -108,7 +122,7 @@ final class MeasureRenderer implements GLSurfaceView.Renderer {
     }
 
     void requestFinish() {
-        if (controller.canFinish()) pendingFinish = true;
+        if (controller.canFinish() && openings.pending() == null) pendingFinish = true;
     }
 
     boolean hasPoints() {
@@ -177,6 +191,12 @@ final class MeasureRenderer implements GLSurfaceView.Renderer {
         refreshAnchors();
 
         Pose cameraPose = camera.getPose();
+        float[] fz = cameraPose.getZAxis();
+        float fl = (float) Math.hypot(fz[0], fz[2]);
+        if (fl > 0.1f) {
+            heading[0] = -fz[0] / fl;
+            heading[1] = -fz[2] / fl;
+        }
         Candidate candidate = findCandidate(frame, cameraPose);
         if (pendingAdd) {
             pendingAdd = false;
@@ -203,6 +223,12 @@ final class MeasureRenderer implements GLSurfaceView.Renderer {
 
     private Candidate findCandidate(Frame frame, Pose cameraPose) {
         float[] camPos = cameraPose.getTranslation();
+        if (openingsPhase()) {
+            float[] z = cameraPose.getZAxis();
+            wallHit = ScanOpenings.hit(controller.polygon(), floorY(), controller.height().floatValue(), camPos, new float[] { -z[0], -z[1], -z[2] });
+            if (wallHit == null) return null;
+            return new Candidate(wallHit.point, MeasureGeometry.pointError(MeasureGeometry.distance(camPos, wallHit.point), false), null);
+        }
         if (controller.needsVerticalPoint()) {
             float[] z = cameraPose.getZAxis();
             float[] dir = { -z[0], -z[1], -z[2] }; // the camera looks down -Z
@@ -216,6 +242,10 @@ final class MeasureRenderer implements GLSurfaceView.Renderer {
     }
 
     private void addPoint(Session s, Candidate c) {
+        if (openingsPhase()) {
+            if (c != null && openings.add(wallHit)) listener.onPointAdded();
+            return;
+        }
         if (c == null || !controller.canAdd()) return;
         Anchor anchor;
         try {
@@ -251,6 +281,7 @@ final class MeasureRenderer implements GLSurfaceView.Renderer {
         boolean tracking = aim != MeasureTexts.Aim.NOT_TRACKING;
         listener.onOverlay(tracking ? buildOverlay(candidate, true) : reticleOnly());
         UiState ui = texts.build(controller, aim, trackingText);
+        if (openingsPhase()) ui = scanUi(ui, candidate != null && tracking);
         if (!ui.equals(lastUi)) {
             lastUi = ui;
             listener.onUiState(ui);
@@ -288,7 +319,116 @@ final class MeasureRenderer implements GLSurfaceView.Renderer {
             if (sp != null) f.dots.add(sp);
         }
         f.polygon = projectPolygon(controller.polygon());
+        if (scan) addScanOverlay(f, candidate, live);
         return f;
+    }
+
+    // ---- live room scanner (SCAN) ----
+
+    private float floorY() {
+        List<float[]> poly = controller.polygon();
+        float sum = 0;
+        for (float[] p : poly) sum += p[1];
+        return poly.isEmpty() ? 0f : sum / poly.size();
+    }
+
+    /** Height to draw: measured, or the live ceiling aim while measuring it. */
+    private Float wireHeight(Candidate candidate) {
+        Double h = controller.height();
+        if (h != null) return h.floatValue();
+        if (controller.needsVerticalPoint() && candidate != null) {
+            float d = candidate.position[1] - controller.verticalBase()[1];
+            return d > 0.3f ? d : null;
+        }
+        return null;
+    }
+
+    /** 3D segments of the scanned room (floor, ceiling, corners, openings) in world space. */
+    private List<float[][]> wireSegments(Float h, boolean withFloor) {
+        List<float[][]> out = new ArrayList<>();
+        List<float[]> poly = controller.polygon();
+        int n = poly.size();
+        for (int i = 0; i < n; i++) {
+            float[] a = poly.get(i);
+            float[] b = poly.get((i + 1) % n);
+            if (withFloor && (i < n - 1 || n >= 3)) out.add(new float[][] { a, b });
+            if (h == null) continue;
+            float[] at = { a[0], a[1] + h, a[2] };
+            float[] bt = { b[0], b[1] + h, b[2] };
+            out.add(new float[][] { a, at });
+            if (n >= 3) out.add(new float[][] { at, bt });
+        }
+        if (h == null || n < 3) return out;
+        float fy = floorY();
+        for (ScanOpenings.Opening o : openings.openings()) addRect(out, ScanOpenings.corners(poly, fy, o.edge, o.a0, o.a1, o.z0, o.z1));
+        ScanOpenings.WallHit p = openings.pending();
+        if (p != null && wallHit != null && wallHit.edge == p.edge) {
+            addRect(out, ScanOpenings.corners(poly, fy, p.edge, Math.min(p.along, wallHit.along), Math.max(p.along, wallHit.along),
+                Math.min(p.z, wallHit.z), Math.max(p.z, wallHit.z)));
+        }
+        return out;
+    }
+
+    private static void addRect(List<float[][]> out, float[][] c) {
+        for (int k = 0; k < 4; k++) out.add(new float[][] { c[k], c[(k + 1) % 4] });
+    }
+
+    private void addScanOverlay(OverlayFrame f, Candidate candidate, boolean live) {
+        Float h = wireHeight(live ? candidate : null);
+        for (float[][] seg : wireSegments(h, false)) {
+            float[] line = projector.projectSegment(seg[0], seg[1]);
+            if (line != null) f.lines.add(new OverlayFrame.Line(line[0], line[1], line[2], line[3], null, false));
+        }
+        if (controller.polygon().size() >= 2) buildMini(f, wireSegments(h, true), h == null ? 0f : h);
+    }
+
+    /** Small 3D model of the room in the top-right corner, turned with the phone like the real room. */
+    private void buildMini(OverlayFrame f, List<float[][]> segs, float h) {
+        List<float[]> poly = controller.polygon();
+        float cx = 0, cz = 0;
+        for (float[] p : poly) {
+            cx += p[0];
+            cz += p[2];
+        }
+        cx /= poly.size();
+        cz /= poly.size();
+        float r = 0.5f;
+        for (float[] p : poly) r = Math.max(r, (float) Math.hypot(p[0] - cx, p[2] - cz));
+        float box = Math.min(width, height) * 0.34f;
+        float right = width - width * 0.04f, top = height * 0.16f;
+        f.miniBox = new float[] { right - box, top, right, top + box };
+        float scale = box * 0.38f / Math.max(r, h * 0.7f);
+        float ox = right - box / 2f, oy = top + box / 2f + h * scale * 0.4f;
+        float fx = heading[0], fz = heading[1];
+        float fy = floorY();
+        for (float[][] s : segs) {
+            float[] a = mini(s[0], cx, cz, fy, fx, fz, scale, ox, oy);
+            float[] b = mini(s[1], cx, cz, fy, fx, fz, scale, ox, oy);
+            f.mini.add(new float[] { a[0], a[1], b[0], b[1] });
+        }
+    }
+
+    private static float[] mini(float[] p, float cx, float cz, float fy, float fx, float fz, float scale, float ox, float oy) {
+        float x = p[0] - cx, z = p[2] - cz, y = p[1] - fy;
+        float side = x * -fz + z * fx; // to the phone's right
+        float ahead = x * fx + z * fz; // away from the phone
+        return new float[] { ox + side * scale, oy - ahead * scale * 0.5f - y * scale * 0.8f };
+    }
+
+    private UiState scanUi(UiState base, boolean aimOk) {
+        boolean pending = openings.pending() != null;
+        String hint = pending
+            ? options.label("hint.openingEnd", "Aim at the opposite corner of the door / window and tap +")
+            : options.label("hint.openingStart", "Doors and windows: aim at one corner and tap +. Or tap Done");
+        int doors = 0, windows = 0;
+        for (ScanOpenings.Opening o : openings.openings()) {
+            if (o.isDoor()) doors++;
+            else windows++;
+        }
+        String counts = options.label("total.openings", "Doors {doors} · Windows {windows}")
+            .replace("{doors}", String.valueOf(doors)).replace("{windows}", String.valueOf(windows));
+        String total = base.total == null ? counts : base.total + "\n" + counts;
+        return new UiState(base.status, hint, total, base.accuracy, aimOk, true, !pending, false);
     }
 
     private float[] projectPolygon(List<float[]> polygon) {
@@ -306,7 +446,7 @@ final class MeasureRenderer implements GLSurfaceView.Renderer {
     private void finish(Bitmap snapshot) {
         pendingFinish = false;
         finished = true;
-        String json = MeasureResult.toJson(options.mode, controller);
+        String json = scan ? MeasureResult.toScanJson(controller, openings) : MeasureResult.toJson(options.mode, controller);
         OverlayFrame overlay = snapshot != null ? buildOverlay(null, false) : null;
         listener.onFinished(json, snapshot, overlay);
     }

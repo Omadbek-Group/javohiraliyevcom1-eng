@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { saveBlob, blobToBase64, type SavedFile } from './files';
 
 /**
@@ -10,6 +10,8 @@ import { saveBlob, blobToBase64, type SavedFile } from './files';
 
 export type ArSupport = 'supported' | 'unsupported' | 'needs_install' | 'unknown';
 export type MeasureMode = 'distance' | 'polyline' | 'area' | 'height' | 'room';
+/** 'scan' = live room scanner (Smart Scan): room flow + doors/windows; only the scan feature starts it. */
+export type NativeMode = MeasureMode | 'scan';
 
 export interface MeasurePoint3 {
   x: number;
@@ -35,6 +37,15 @@ export interface NativeMeasureResult {
   accuracyM: number | null;
   /** JPEG snapshot of the AR view with overlays (base64, no data: prefix) if captured. */
   snapshotBase64: string | null;
+  trackingQuality?: 'good' | 'fair' | 'poor';
+  /** 'scan' only: doors / windows marked on the walls (edge i = floor corner i → i+1, offset = center along it). */
+  openings?: { edgeIndex: number; kind: 'door' | 'window'; offset: number; width: number; height: number; sillHeight: number }[];
+}
+
+/** Texts of the native AR screen (keys as MeasureOptions.label reads them) and the app language. */
+export interface MeasureScreenTexts {
+  lang: string;
+  labels: Record<string, string>;
 }
 
 export interface MeasureAvailability {
@@ -46,13 +57,9 @@ export interface MeasureAvailability {
 interface UstaMeasurePlugin {
   isAvailable(): Promise<MeasureAvailability>;
   /** Opens the full-screen native AR measuring activity; resolves when the user finishes. Rejects with code 'cancelled'. */
-  startMeasure(options: { mode: MeasureMode; units: 'metric' | 'imperial' }): Promise<NativeMeasureResult>;
+  startMeasure(options: { mode: NativeMode; units: 'metric' | 'imperial' } & Partial<MeasureScreenTexts>): Promise<NativeMeasureResult>;
   /** Prompts Google Play Services for AR install/update when ar === 'needs_install'. */
   installArCore(): Promise<{ ar: ArSupport }>;
-  /** Starts native sensor fusion; "orientation" events carry the camera ray (x east, y north, z up). */
-  startOrientation(): Promise<{ source: string; heading: boolean }>;
-  stopOrientation(): Promise<void>;
-  addListener(event: 'orientation', cb: (ray: { x: number; y: number; z: number }) => void): Promise<PluginListenerHandle>;
 }
 
 interface UstaGalleryPlugin {
@@ -75,9 +82,9 @@ export async function getMeasureAvailability(): Promise<MeasureAvailability> {
   }
 }
 
-export async function startNativeMeasure(mode: MeasureMode, units: 'metric' | 'imperial'): Promise<NativeMeasureResult | null> {
+export async function startNativeMeasure(mode: NativeMode, units: 'metric' | 'imperial', texts?: MeasureScreenTexts): Promise<NativeMeasureResult | null> {
   try {
-    return await UstaMeasure.startMeasure({ mode, units });
+    return await UstaMeasure.startMeasure({ mode, units, ...texts });
   } catch (e) {
     const code = (e as { code?: string })?.code;
     if (code === 'cancelled') return null;
@@ -87,25 +94,6 @@ export async function startNativeMeasure(mode: MeasureMode, units: 'metric' | 'i
 
 export const installArCore = (): Promise<{ ar: ArSupport }> => UstaMeasure.installArCore();
 
-export interface OrientationStream {
-  source: string;
-  /** False when only the accelerometer exists: tilt is known, the compass direction is not. */
-  heading: boolean;
-  stop: () => void;
-}
-
-/** Native camera-ray stream for the quick room scanner; null on web / old builds without the method. */
-export async function startNativeOrientation(onRay: (ray: { x: number; y: number; z: number }) => void): Promise<OrientationStream | null> {
-  if (!isNative() || !Capacitor.isPluginAvailable('UstaMeasure')) return null;
-  const handle = await UstaMeasure.addListener('orientation', onRay);
-  try {
-    const { source, heading } = await UstaMeasure.startOrientation();
-    return { source, heading, stop: () => void handle.remove().then(() => UstaMeasure.stopOrientation()) };
-  } catch {
-    void handle.remove();
-    return null;
-  }
-}
 
 /* ------------------------------------------------------------------ gallery */
 

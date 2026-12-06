@@ -25,6 +25,8 @@ public class MeasureOverlayView extends View {
     private final Paint reticle = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint miniBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint miniLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final RectF rect = new RectF();
     private OverlayFrame frame;
@@ -54,6 +56,11 @@ public class MeasureOverlayView extends View {
         text.setTextSize(14 * dp);
         text.setFakeBoldText(true);
         text.setTextAlign(Paint.Align.CENTER);
+        miniBg.setColor(0x8013233F);
+        miniLine.setStyle(Paint.Style.STROKE);
+        miniLine.setStrokeWidth(1.6f * dp);
+        miniLine.setStrokeCap(Paint.Cap.ROUND);
+        miniLine.setColor(0xF2FFFFFF);
     }
 
     /** Called on the UI thread with a fresh snapshot. */
@@ -82,7 +89,14 @@ public class MeasureOverlayView extends View {
         for (OverlayFrame.Line l : f.lines) {
             if (l.label != null) drawLabel(canvas, l.label, (l.ax + l.bx) / 2f, (l.ay + l.by) / 2f);
         }
+        if (f.miniBox != null) drawMini(canvas, f);
         if (f.showReticle) drawReticle(canvas, f);
+    }
+
+    private void drawMini(Canvas canvas, OverlayFrame f) {
+        rect.set(f.miniBox[0], f.miniBox[1], f.miniBox[2], f.miniBox[3]);
+        canvas.drawRoundRect(rect, 14 * dp, 14 * dp, miniBg);
+        for (float[] s : f.mini) canvas.drawLine(s[0], s[1], s[2], s[3], miniLine);
     }
 
     private void drawPolygon(Canvas canvas, float[] p) {

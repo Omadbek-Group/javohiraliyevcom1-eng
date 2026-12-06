@@ -14,6 +14,7 @@ import java.util.List;
  *  - AREA:     closed polygon of >= 3 surface points.
  *  - HEIGHT:   one surface point, then a point straight above/below it (vertical aim).
  *  - ROOM:     floor polygon of >= 3 corners, then {@link #startHeightPhase()} and a vertical point above the last corner.
+ *  - SCAN:     like ROOM (the live room scanner adds doors/windows on top, see ScanOpenings).
  *
  * Not thread-safe: the renderer owns it on the GL thread.
  */
@@ -53,6 +54,20 @@ final class MeasureController {
         this.fixedCount = fixedCount;
     }
 
+    /** ROOM and SCAN share the floor-corners + ceiling-height flow. */
+    boolean roomLike() {
+        return mode == MeasureOptions.Mode.ROOM || mode == MeasureOptions.Mode.SCAN;
+    }
+
+    /** Ceiling height once measured, else null. */
+    Double height() {
+        return heightValue();
+    }
+
+    int floorCount() {
+        return floorCount;
+    }
+
     MeasureOptions.Mode mode() {
         return mode;
     }
@@ -68,14 +83,14 @@ final class MeasureController {
     /** True while the next point must come from a vertical aim instead of a surface hit. */
     boolean needsVerticalPoint() {
         if (mode == MeasureOptions.Mode.HEIGHT) return points.size() == 1;
-        if (mode == MeasureOptions.Mode.ROOM) return floorCount > 0 && points.size() == floorCount;
+        if (roomLike()) return floorCount > 0 && points.size() == floorCount;
         return false;
     }
 
     /** Point the vertical aim is anchored to (HEIGHT: the first point, ROOM: the last floor corner). */
     float[] verticalBase() {
         if (mode == MeasureOptions.Mode.HEIGHT && !points.isEmpty()) return points.get(0);
-        if (mode == MeasureOptions.Mode.ROOM && floorCount > 0) return points.get(floorCount - 1);
+        if (roomLike() && floorCount > 0) return points.get(floorCount - 1);
         return null;
     }
 
@@ -85,6 +100,7 @@ final class MeasureController {
             case HEIGHT:
                 return points.size() < 2;
             case ROOM:
+            case SCAN:
                 return floorCount < 0 ? points.size() < MeasureOptions.MAX_POINTS : points.size() == floorCount;
             default:
                 return points.size() < maxPoints;
@@ -101,6 +117,7 @@ final class MeasureController {
             case AREA:
                 return points.size() >= 3;
             case ROOM:
+            case SCAN:
                 return floorCount > 0 && points.size() == floorCount + 1;
             default:
                 return false;
@@ -109,7 +126,7 @@ final class MeasureController {
 
     /** ROOM: the floor polygon is complete and the user may switch to measuring the height. */
     boolean canStartHeightPhase() {
-        return mode == MeasureOptions.Mode.ROOM && floorCount < 0 && points.size() >= 3;
+        return roomLike() && floorCount < 0 && points.size() >= 3;
     }
 
     boolean inHeightPhase() {
@@ -130,7 +147,7 @@ final class MeasureController {
 
     /** Removes the last point (in ROOM height phase without a height point it returns to the floor phase). */
     boolean undo() {
-        if (mode == MeasureOptions.Mode.ROOM && floorCount > 0 && points.size() == floorCount) {
+        if (roomLike() && floorCount > 0 && points.size() == floorCount) {
             floorCount = -1;
             return true;
         }
@@ -179,7 +196,7 @@ final class MeasureController {
     /** Floor/area polygon vertices (AREA: all points, ROOM: floor corners), empty otherwise. */
     List<float[]> polygon() {
         if (mode == MeasureOptions.Mode.AREA) return points();
-        if (mode == MeasureOptions.Mode.ROOM) {
+        if (roomLike()) {
             int n = floorCount > 0 ? floorCount : points.size();
             return Collections.unmodifiableList(points.subList(0, n));
         }
@@ -197,24 +214,24 @@ final class MeasureController {
         if (mode == MeasureOptions.Mode.HEIGHT && points.size() == 2) {
             return (double) Math.abs(points.get(1)[1] - points.get(0)[1]);
         }
-        if (mode == MeasureOptions.Mode.ROOM && floorCount > 0 && points.size() == floorCount + 1) {
+        if (roomLike() && floorCount > 0 && points.size() == floorCount + 1) {
             return (double) Math.abs(points.get(floorCount)[1] - points.get(floorCount - 1)[1]);
         }
         return null;
     }
 
     private boolean isVerticalSegment(int[] s) {
-        return mode == MeasureOptions.Mode.ROOM && floorCount > 0 && s[1] == floorCount;
+        return roomLike() && floorCount > 0 && s[1] == floorCount;
     }
 
     private List<int[]> buildSegments() {
         List<int[]> segs = new ArrayList<>();
         int n = points.size();
-        boolean closed = mode == MeasureOptions.Mode.AREA || mode == MeasureOptions.Mode.ROOM;
-        int chain = mode == MeasureOptions.Mode.ROOM && floorCount > 0 ? floorCount : n;
+        boolean closed = mode == MeasureOptions.Mode.AREA || roomLike();
+        int chain = roomLike() && floorCount > 0 ? floorCount : n;
         for (int i = 1; i < chain; i++) segs.add(new int[] { i - 1, i });
         if (closed && chain >= 3) segs.add(new int[] { chain - 1, 0 });
-        if (mode == MeasureOptions.Mode.ROOM && floorCount > 0 && n == floorCount + 1) segs.add(new int[] { floorCount - 1, floorCount });
+        if (roomLike() && floorCount > 0 && n == floorCount + 1) segs.add(new int[] { floorCount - 1, floorCount });
         return segs;
     }
 }

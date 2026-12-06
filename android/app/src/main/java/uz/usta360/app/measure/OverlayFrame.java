@@ -24,6 +24,9 @@ final class OverlayFrame {
     final List<Line> lines = new ArrayList<>();
     /** x,y pairs of placed points that are in front of the camera. */
     final List<float[]> dots = new ArrayList<>();
+    /** Live scanner mini 3D model: line segments (ax, ay, bx, by) inside {@link #miniBox} (left, top, right, bottom). */
+    final List<float[]> mini = new ArrayList<>();
+    float[] miniBox;
     /** Closed polygon to fill (area/room), or null. */
     float[] polygon;
     /** Reticle position; active = a valid surface/point is under it. */

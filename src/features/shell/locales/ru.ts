@@ -79,7 +79,7 @@ export const ru: Shape<typeof uz> = {
     },
   },
   tools: {
-    scan: { title: 'Smart Scan', body: '3D-комната по видео' },
+    scan: { title: 'Smart Scan', body: 'Живой AR-скан комнаты' },
     aiArchitect: { title: 'ИИ-дизайнер', body: 'Проект по описанию' },
     aiRemont: { title: 'ИИ-ремонт', body: 'Варианты интерьера' },
     measure: { title: 'Умная рулетка', body: 'Измерение камерой' },

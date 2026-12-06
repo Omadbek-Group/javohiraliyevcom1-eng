@@ -72,7 +72,7 @@ export const uz = {
     },
   },
   tools: {
-    scan: { title: 'Smart Scan', body: 'Video orqali 3D xona' },
+    scan: { title: 'Smart Scan', body: 'Jonli AR xona skaneri' },
     aiArchitect: { title: 'AI Dizayner', body: 'Tavsifdan loyiha' },
     aiRemont: { title: 'AI Remont', body: 'Interyer variantlari' },
     measure: { title: 'Aqlli metr', body: 'Kamera bilan oʻlchash' },

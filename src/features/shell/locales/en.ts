@@ -74,7 +74,7 @@ export const en: Shape<typeof uz> = {
     },
   },
   tools: {
-    scan: { title: 'Smart Scan', body: '3D room from video' },
+    scan: { title: 'Smart Scan', body: 'Live AR room scan' },
     aiArchitect: { title: 'AI Designer', body: 'Project from a description' },
     aiRemont: { title: 'AI Renovation', body: 'Interior variants' },
     measure: { title: 'Smart meter', body: 'Measure with camera' },

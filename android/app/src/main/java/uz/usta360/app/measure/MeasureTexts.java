@@ -55,12 +55,12 @@ final class MeasureTexts {
         if (c.canFinish()) return options.label("hint.complete", "Done: tap Done to save");
         if (c.canStartHeightPhase()) return options.label("hint.roomStep", "Floor outlined: tap Height, or add corners");
         if (c.needsVerticalPoint()) {
-            return c.mode() == MeasureOptions.Mode.ROOM
+            return c.roomLike()
                 ? options.label("hint.roomHeight", "Aim at the ceiling straight above the last corner")
                 : options.label("hint.vertical", "Tilt up and aim at the top point straight above");
         }
         if (c.mode() == MeasureOptions.Mode.AREA && c.size() >= 1) return options.label("hint.area", "Add corners around the surface (at least 3)");
-        if (c.mode() == MeasureOptions.Mode.ROOM && c.size() >= 1) return options.label("hint.roomFloor", "Add floor corners around the room");
+        if (c.roomLike() && c.size() >= 1) return options.label("hint.roomFloor", "Add floor corners around the room");
         return c.size() == 0
             ? options.label("hint.point", "Aim the center point at the start and tap +")
             : options.label("hint.next", "Aim at the next point and tap +");

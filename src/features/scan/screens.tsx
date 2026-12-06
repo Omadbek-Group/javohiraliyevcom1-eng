@@ -1,226 +1,96 @@
-import { useEffect, useRef, useState } from 'react';
-import { apiErrorMessage, isBackendConfigured } from '../../core/api';
-import { pickFile } from '../../core/files';
-import { formatFileSize, useFormat } from '../../core/format';
+import { useEffect, useState } from 'react';
+import { useFormat } from '../../core/format';
 import { polygonArea } from '../../core/geometry';
-import { common, useT } from '../../core/i18n';
+import { useLang, useT } from '../../core/i18n';
 import type { RoomScanResult } from '../../core/model';
-import { navigate, useParams, useRoute } from '../../core/router';
-import { Badge, Button, Card, EmptyState, ListGroup, ListItem, Notice, NumberField, PageSkeleton, ProgressBar, Screen, Select, Switch, toast } from '../../core/ui';
-import { validateNumber, validationMessage } from '../../core/validation';
-import { cancelJob, fetchCapabilities, fetchJob, fetchResult, scanErrorCode, TERMINAL, uploadScan, type ReferenceKind, type ScanCapabilities, type ScanJob } from './api';
+import { getMeasureAvailability, installArCore, startNativeMeasure, type MeasureAvailability, type NativeMeasureResult } from '../../core/native';
+import { navigate } from '../../core/router';
+import { useSettings } from '../../core/settings';
+import { Button, Card, EmptyState, ListGroup, ListItem, Notice, PageSkeleton, Screen, toast } from '../../core/ui';
 import { scanI18n } from './i18n';
+import { AR_LABELS, roomFromLiveScan } from './live';
 import { SaveScanActions } from './SaveScan';
 
-const POLL_MS = 2500;
-const LOW_CONFIDENCE = 0.5;
-const REF_KINDS: readonly ReferenceKind[] = ['ceiling_height', 'room_length', 'room_width'];
+const STEPS = ['floor', 'ceiling', 'openings', 'done'] as const;
 
-/** Loads capabilities; `null` caps + error = server not configured / unreachable. */
-function useCapabilities() {
-  const [state, setState] = useState<{ caps: ScanCapabilities | null; error: unknown; loading: boolean }>({ caps: null, error: null, loading: isBackendConfigured() });
-  useEffect(() => {
-    if (!isBackendConfigured()) return;
-    const ctrl = new AbortController();
-    fetchCapabilities(ctrl.signal).then(
-      (caps) => setState({ caps, error: null, loading: false }),
-      (error: unknown) => !ctrl.signal.aborted && setState({ caps: null, error, loading: false }),
-    );
-    return () => ctrl.abort();
-  }, []);
-  return state;
-}
-
-/** Honest fallback when scanning is impossible: manual measure or drawing in Studio. */
-function Unavailable({ message }: { message: string }) {
+function Result({ scan, room, onAgain }: { scan: NativeMeasureResult; room: RoomScanResult; onAgain: () => void }) {
   const t = useT(scanI18n);
+  const f = useFormat();
+  const count = (kind: 'door' | 'window') => String(room.openings.filter((o) => o.kind === kind).length);
   return (
-    <EmptyState
-      icon="scan"
-      tone="warning"
-      title={t('title')}
-      description={message}
-      action={
-        <div className="stack stack--sm">
-          <Button icon="bolt" onClick={() => navigate('scanQuick')}>{t('quick.open')}</Button>
-          <Button variant="outline" icon="ruler" onClick={() => navigate('measureManual')}>{t('manual')}</Button>
-          <Button variant="outline" icon="cube" onClick={() => navigate('studioHub')}>{t('studio')}</Button>
-        </div>
-      }
-    />
+    <div className="stack">
+      <ListGroup title={t('result')}>
+        <ListItem icon="area" title={t('area')} trailing={`${f.number(polygonArea(room.polygon), 2)} m²`} />
+        <ListItem icon="ruler" title={t('height')} trailing={`${f.number(room.height ?? 0, 2)} m`} />
+        <ListItem icon="wall" title={t('walls')} trailing={String(room.polygon.length)} />
+        <ListItem icon="door" title={t('doors')} trailing={count('door')} />
+        <ListItem icon="window" title={t('windows')} trailing={count('window')} />
+        {scan.accuracyM !== null && <ListItem icon="checkCircle" title={t('accuracy')} trailing={`±${f.number(scan.accuracyM * 100, 0)} cm`} />}
+      </ListGroup>
+      <SaveScanActions getRoom={() => room} />
+      <Button block variant="ghost" icon="refresh" onClick={onAgain}>{t('again')}</Button>
+    </div>
   );
 }
 
+/** Live AR room scanner (ARCore phones only; others get an honest notice, never a fake scan). */
 export function ScanHub() {
   const t = useT(scanI18n);
-  const { caps, error, loading } = useCapabilities();
+  const lang = useLang();
+  const units = useSettings((s) => s.units);
+  const [avail, setAvail] = useState<MeasureAvailability | null>(null);
+  const [scan, setScan] = useState<{ raw: NativeMeasureResult; room: RoomScanResult } | null>(null);
+
+  const check = () => void getMeasureAvailability().then(setAvail);
+  useEffect(check, []);
+
+  const start = async () => {
+    const labels = Object.fromEntries(Object.entries(AR_LABELS).map(([k, v]) => [k, t(`ar.${v}` as 'ar.title')]));
+    try {
+      const raw = await startNativeMeasure('scan', units, { lang, labels });
+      if (!raw) return;
+      const room = roomFromLiveScan(raw);
+      if (room) setScan({ raw, room });
+      else toast.error(t('tooSmall'));
+    } catch (e) {
+      toast.error(t('failed', { code: (e as { code?: string })?.code ?? (e instanceof Error ? e.message : 'error') }));
+    }
+  };
+  const install = async () => {
+    try {
+      await installArCore();
+    } finally {
+      check();
+    }
+  };
+
   let body;
-  if (!isBackendConfigured()) body = <Unavailable message={t('notConfigured')} />;
-  else if (loading) body = <PageSkeleton />;
-  else if (!caps) body = <Unavailable message={apiErrorMessage(error)} />;
-  else if (!caps.engine.available) body = <Unavailable message={t('engineMissing')} />;
-  else
+  if (!avail) body = <PageSkeleton />;
+  else if (scan) body = <Result scan={scan.raw} room={scan.room} onAgain={() => setScan(null)} />;
+  else if (avail.ar === 'needs_install') {
     body = (
       <div className="stack">
-        <Button icon="bolt" block onClick={() => navigate('scanQuick')}>{t('quick.open')}</Button>
-        <p className="text-body">{t('intro')}</p>
-        <Notice icon="info">{t('tips', { min: caps.limits.minDurationS, max: caps.limits.maxDurationS })}</Notice>
-        <Button variant="outline" icon="record" block onClick={() => navigate('scanRecord')}>{t('record')}</Button>
-        <Button variant="outline" icon="upload" block onClick={() => navigate('scanUpload')}>{t('upload')}</Button>
+        <Notice icon="info">{t('needsInstall')}</Notice>
+        <Button block icon="download" onClick={() => void install()}>{t('install')}</Button>
       </div>
     );
-  return <Screen title={t('title')}>{body}</Screen>;
-}
-
-/** Shared by scanRecord (camera capture) and scanUpload (file picker). */
-export function ScanStart() {
-  const t = useT(scanI18n);
-  const tc = useT(common);
-  const record = useRoute().name === 'scanRecord';
-  const { caps, error, loading } = useCapabilities();
-  const [consent, setConsent] = useState(false);
-  const [kind, setKind] = useState<ReferenceKind>('ceiling_height');
-  const [raw, setRaw] = useState('');
-  const [progress, setProgress] = useState<number | null>(null);
-  const ctrl = useRef<AbortController | null>(null);
-  useEffect(() => () => ctrl.current?.abort(), []);
-
-  const title = record ? t('record') : t('upload');
-  if (!isBackendConfigured()) return <Screen title={title}><Unavailable message={t('notConfigured')} /></Screen>;
-  if (loading) return <Screen title={title}><PageSkeleton /></Screen>;
-  if (!caps || !caps.engine.available) return <Screen title={title}><Unavailable message={caps ? t('engineMissing') : apiErrorMessage(error)} /></Screen>;
-
-  const parsed = validateNumber(raw, { min: 0.3, max: 50 });
-  const start = async () => {
-    if (!parsed.ok) return;
-    const file = await pickFile('video/*', record ? { capture: 'environment' } : {});
-    if (!file) return;
-    if (file.size > caps.limits.maxVideoBytes) {
-      toast.error(t('tooLarge', { max: formatFileSize(caps.limits.maxVideoBytes) }));
-      return;
-    }
-    ctrl.current = new AbortController();
-    setProgress(0);
-    try {
-      const job = await uploadScan(file, { kind, meters: parsed.value }, caps.limits.chunkBytes, setProgress, ctrl.current.signal);
-      navigate('scanJob', { jobId: job.id }, { replace: true });
-    } catch (e) {
-      setProgress(null);
-      if (!ctrl.current.signal.aborted) toast.error(scanErrorCode(e) ?? apiErrorMessage(e));
-    }
-  };
-
-  return (
-    <Screen title={title}>
+  } else if (!avail.available) {
+    body = (
+      <EmptyState icon="scan" tone="warning" title={t('title')} description={t('unsupported', { reason: avail.reason ?? avail.ar })}
+        action={<Button variant="outline" icon="cube" onClick={() => navigate('studioHub')}>{t('studio')}</Button>} />
+    );
+  } else {
+    body = (
       <div className="stack">
-        <Notice icon="info">{t('tips', { min: caps.limits.minDurationS, max: caps.limits.maxDurationS })}</Notice>
+        <p className="text-body">{t('intro')}</p>
         <Card>
-          <div className="stack stack--sm">
-            <p className="text-subtitle">{t('reference')}</p>
-            <Select label={t('refKind')} value={kind} onChange={setKind} options={REF_KINDS.map((k) => ({ value: k, label: t(`ref.${k}`) }))} />
-            <NumberField label={t('refMeters')} unit={tc('unit.m')} value={raw} onChange={setRaw} error={raw ? validationMessage(parsed.ok ? null : parsed.error) : undefined} />
-          </div>
+          <ol className="stack stack--sm text-body" style={{ margin: 0, paddingInlineStart: '1.2em' }}>
+            {STEPS.map((s) => <li key={s}>{t(`steps.${s}`)}</li>)}
+          </ol>
         </Card>
-        <Switch checked={consent} onChange={setConsent} label={t('consent', { hours: caps.retentionHours })} hideLabel={false} />
-        {progress !== null ? (
-          <>
-            <ProgressBar value={progress} label={t('uploading')} />
-            <Button variant="outline" onClick={() => ctrl.current?.abort()}>{tc('action.cancel')}</Button>
-          </>
-        ) : (
-          <Button block icon={record ? 'record' : 'upload'} disabled={!consent || !parsed.ok} onClick={() => void start()}>{t('pick')}</Button>
-        )}
+        <Button block icon="scan" onClick={() => void start()}>{t('start')}</Button>
       </div>
-    </Screen>
-  );
-}
-
-export function ScanJobScreen() {
-  const t = useT(scanI18n);
-  const { jobId } = useParams<'scanJob'>();
-  const [job, setJob] = useState<ScanJob | null>(null);
-  const [error, setError] = useState<unknown>(null);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    const poll = () =>
-      fetchJob(jobId, ctrl.signal).then(
-        (j) => {
-          setJob(j);
-          setError(null);
-          if (!TERMINAL.includes(j.state)) timer = setTimeout(poll, POLL_MS);
-        },
-        (e: unknown) => {
-          if (ctrl.signal.aborted) return;
-          setError(e);
-          timer = setTimeout(poll, POLL_MS * 2);
-        },
-      );
-    void poll();
-    return () => {
-      ctrl.abort();
-      clearTimeout(timer);
-    };
-  }, [jobId]);
-
-  const cancel = async () => {
-    try {
-      setJob(await cancelJob(jobId));
-    } catch (e) {
-      toast.error(apiErrorMessage(e));
-    }
-  };
-
-  if (!job) return <Screen title={t('job')}>{error ? <Notice tone="danger">{apiErrorMessage(error)}</Notice> : <PageSkeleton />}</Screen>;
-  const running = !TERMINAL.includes(job.state);
-  return (
-    <Screen title={t('job')} subtitle={job.fileName}>
-      <div className="stack">
-        <Badge tone={job.state === 'done' ? 'success' : job.state === 'failed' ? 'danger' : 'neutral'}>{t(`state.${job.state}`)}</Badge>
-        {error ? <Notice tone="warning">{apiErrorMessage(error)}</Notice> : null}
-        {job.state === 'uploading' && <ProgressBar value={job.received / job.size} label={t('state.uploading')} />}
-        <ListGroup>
-          {job.stages.map((s) => (
-            <ListItem key={s.key} title={t(`stage.${s.key}` as 'stage.validate')} subtitle={s.status === 'running' ? <ProgressBar value={s.progress} /> : undefined} icon={s.status === 'done' ? 'checkCircle' : s.status === 'failed' ? 'xCircle' : 'clock'} />
-          ))}
-        </ListGroup>
-        {job.state === 'failed' && <Notice tone="danger">{t('failed', { code: job.error?.code ?? '?' })}</Notice>}
-        {job.state === 'done' && <Button block icon="arrowRight" onClick={() => navigate('scanResult', { jobId }, { replace: true })}>{t('openResult')}</Button>}
-        {running && <Button variant="outline" block onClick={() => void cancel()}>{t('cancel')}</Button>}
-        {(job.state === 'failed' || job.state === 'cancelled') && <Button variant="outline" block onClick={() => navigate('scanHub')}>{t('title')}</Button>}
-      </div>
-    </Screen>
-  );
-}
-
-export function ScanResultScreen() {
-  const t = useT(scanI18n);
-  const tc = useT(common);
-  const f = useFormat();
-  const { jobId } = useParams<'scanResult'>();
-  const [result, setResult] = useState<RoomScanResult | null>(null);
-  const [error, setError] = useState<unknown>(null);
-
-  useEffect(() => {
-    fetchResult(jobId).then(setResult, setError);
-  }, [jobId]);
-
-  if (!result) return <Screen title={t('result')}>{error ? <Notice tone="danger">{apiErrorMessage(error)}</Notice> : <PageSkeleton />}</Screen>;
-  return (
-    <Screen title={t('result')}>
-      <div className="stack">
-        {result.confidence < LOW_CONFIDENCE && <Notice tone="warning">{t('lowConfidence')}</Notice>}
-        <ListGroup>
-          <ListItem icon="area" title={t('area')} trailing={`${f.number(polygonArea(result.polygon), 2)} m²`} />
-          <ListItem icon="ruler" title={t('height')} trailing={result.height === null ? t('unknown') : `${f.number(result.height, 2)} ${tc('unit.m')}`} />
-          <ListItem icon="wall" title={t('walls')} trailing={String(result.polygon.length)} />
-          <ListItem icon="door" title={t('doors')} trailing={String(result.openings.filter((o) => o.kind === 'door').length)} />
-          <ListItem icon="window" title={t('windows')} trailing={String(result.openings.filter((o) => o.kind === 'window').length)} />
-          <ListItem icon="checkCircle" title={t('confidence')} trailing={f.percent(result.confidence)} />
-        </ListGroup>
-        <SaveScanActions getRoom={() => result} />
-      </div>
-    </Screen>
-  );
+    );
+  }
+  return <Screen title={t('title')}>{body}</Screen>;
 }

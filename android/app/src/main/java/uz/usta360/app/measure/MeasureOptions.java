@@ -10,7 +10,7 @@ import org.json.JSONObject;
  */
 final class MeasureOptions {
 
-    enum Mode { DISTANCE, POLYLINE, AREA, HEIGHT, ROOM }
+    enum Mode { DISTANCE, POLYLINE, AREA, HEIGHT, ROOM, SCAN }
 
     static final int MAX_POINTS = 50;
 
@@ -59,6 +59,7 @@ final class MeasureOptions {
             case "area": return Mode.AREA;
             case "height": return Mode.HEIGHT;
             case "room": return Mode.ROOM;
+            case "scan": return Mode.SCAN;
             default: return Mode.DISTANCE;
         }
     }

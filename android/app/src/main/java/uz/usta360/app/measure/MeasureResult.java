@@ -51,6 +51,27 @@ final class MeasureResult {
         }
     }
 
+    /** SCAN: the measure JSON plus "openings" (edgeIndex = floor corner i → i+1, offset = center along that wall). */
+    static String toScanJson(MeasureController c, ScanOpenings openings) {
+        try {
+            JSONObject o = new JSONObject(toJson(MeasureOptions.Mode.SCAN, c));
+            JSONArray list = new JSONArray();
+            for (ScanOpenings.Opening op : openings.openings()) {
+                list.put(new JSONObject()
+                    .put("edgeIndex", op.edge)
+                    .put("kind", op.isDoor() ? "door" : "window")
+                    .put("offset", round((op.a0 + op.a1) / 2.0))
+                    .put("width", round(op.a1 - op.a0))
+                    .put("height", round(op.z1 - op.sill()))
+                    .put("sillHeight", round(op.sill())));
+            }
+            o.put("openings", list);
+            return o.toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException("Cannot serialize scan", e);
+        }
+    }
+
     /** 0.1 mm steps: far finer than ARCore delivers, keeps the JSON small and stable. */
     private static double round(double v) {
         return Math.round(v * 10000.0) / 10000.0;
