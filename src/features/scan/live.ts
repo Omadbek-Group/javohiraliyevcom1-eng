@@ -36,3 +36,25 @@ export const AR_LABELS: Readonly<Record<string, string>> = {
   'total.height': 'totalHeight', 'total.openings': 'openings', accuracy: 'accuracy', unitCm: 'cm', unitM: 'm', unitM2: 'm2',
   'discard.title': 'discardTitle', 'discard.message': 'discardMessage', 'discard.confirm': 'discardConfirm', 'discard.keep': 'discardKeep',
 };
+
+export const DIMS_LIMITS = { side: { min: 1, max: 30 }, height: { min: 1.8, max: 6 }, openings: { min: 0, max: 4 } } as const;
+const DOOR = { width: 0.9, height: 2.1, sillHeight: 0 };
+const WINDOW = { width: 1.2, height: 1.4, sillHeight: 0.9 };
+const OPENING_GAP_M = 0.3;
+
+/**
+ * Rectangular room from tape-measured length × width × height. Doors go round the walls from the front (wall 0),
+ * windows from the back (wall 2), each wall's openings evenly spaced; one that no longer fits its wall is skipped.
+ */
+export function roomFromDimensions(length: number, width: number, height: number, doors: number, windows: number): RoomScanResult {
+  const polygon = [{ x: -length / 2, y: -width / 2 }, { x: length / 2, y: -width / 2 }, { x: length / 2, y: width / 2 }, { x: -length / 2, y: width / 2 }];
+  const sides = [length, width, length, width];
+  const perWall: { kind: 'door' | 'window'; size: typeof DOOR }[][] = [[], [], [], []];
+  for (let i = 0; i < doors; i += 1) perWall[i % 4]!.push({ kind: 'door', size: DOOR });
+  for (let i = 0; i < windows; i += 1) perWall[(i + 2) % 4]!.push({ kind: 'window', size: { ...WINDOW, height: Math.min(WINDOW.height, height - WINDOW.sillHeight - 0.2) } });
+  const openings = perWall.flatMap((items, edgeIndex) => {
+    const fits = items.filter((_, k) => items.slice(0, k + 1).reduce((s, o) => s + o.size.width + OPENING_GAP_M, OPENING_GAP_M) <= sides[edgeIndex]!);
+    return fits.map((o, k) => ({ edgeIndex, kind: o.kind, ...o.size, offset: (sides[edgeIndex]! * (k + 1)) / (fits.length + 1), confidence: 1 }));
+  });
+  return { jobId: 'manual', polygon, height, openings, edgeConfidence: [1, 1, 1, 1], confidence: 1, unknownRegions: [], scaleMethod: 'known_length' };
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NativeMeasureResult } from '../../../core/native';
-import { roomFromLiveScan } from '../live';
+import { roomFromDimensions, roomFromLiveScan } from '../live';
 
 const result = (extra: Partial<NativeMeasureResult> = {}): NativeMeasureResult => ({
   mode: 'room', // the native side reports 'scan'; the converter does not read it
@@ -22,5 +22,24 @@ describe('roomFromLiveScan', () => {
   it('needs three corners and a height', () => {
     expect(roomFromLiveScan(result({ heightM: null }))).toBeNull();
     expect(roomFromLiveScan(result({ points: [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 1, y: 2, z: 0 }] }))).toBeNull();
+  });
+});
+
+describe('roomFromDimensions', () => {
+  it('builds a centered rectangle with evenly spaced doors and windows', () => {
+    const room = roomFromDimensions(5, 4, 2.7, 1, 2);
+    expect(room.polygon).toEqual([{ x: -2.5, y: -2 }, { x: 2.5, y: -2 }, { x: 2.5, y: 2 }, { x: -2.5, y: 2 }]);
+    expect(room.openings).toEqual([
+      expect.objectContaining({ edgeIndex: 0, kind: 'door', offset: 2.5, width: 0.9, sillHeight: 0 }),
+      expect.objectContaining({ edgeIndex: 2, kind: 'window', offset: 2.5, sillHeight: 0.9 }),
+      expect.objectContaining({ edgeIndex: 3, kind: 'window', offset: 2 }),
+    ]);
+  });
+
+  it('skips openings that do not fit a short wall and keeps windows under a low ceiling', () => {
+    const room = roomFromDimensions(1.5, 1.2, 2, 4, 0);
+    expect(room.openings.map((o) => o.edgeIndex)).toEqual([0, 2]); // 0.9 m door + gaps does not fit the 1.2 m walls
+    expect(roomFromDimensions(4, 3, 2, 0, 1).openings[0]!.height).toBeCloseTo(0.9, 6);
+    expect(roomFromDimensions(1.2, 1.2, 2.5, 0, 0).openings).toEqual([]);
   });
 });

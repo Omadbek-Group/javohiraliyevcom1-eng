@@ -45,6 +45,12 @@ export const ROUTES = {
   savedVideos: { path: '/videos', owner: 'tour', tab: 'profile' },
   // scan
   scanHub: { path: '/scan', owner: 'scan', tab: 'home' },
+  scanDims: { path: '/scan/dims', owner: 'scan', tab: 'home' },
+  scanVideo: { path: '/scan/video', owner: 'scan', tab: 'home' },
+  scanRecord: { path: '/scan/record', owner: 'scan', tab: 'home' },
+  scanUpload: { path: '/scan/upload', owner: 'scan', tab: 'home' },
+  scanJob: { path: '/scan/job/:jobId', owner: 'scan', tab: 'home' },
+  scanResult: { path: '/scan/result/:jobId', owner: 'scan', tab: 'home' },
   // ai
   aiArchitect: { path: '/ai/architect', owner: 'ai', tab: 'home' },
   aiArchitectResult: { path: '/ai/architect/result', owner: 'ai', tab: 'home' },
