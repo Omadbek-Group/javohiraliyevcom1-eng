@@ -64,7 +64,7 @@ def api():
     web = FastAPI()
 
     def check(key: str | None) -> None:
-        if not hmac.compare_digest((key or "").encode(), os.environ["SCAN_REMOTE_KEY"].encode()):
+        if not hmac.compare_digest((key or "").strip().encode(), os.environ["SCAN_REMOTE_KEY"].strip().encode()):
             raise HTTPException(401, "bad key")
 
     @web.post("/jobs")
@@ -73,7 +73,7 @@ def api():
         body = await request.body()
         if not body or len(body) > MAX_UPLOAD_BYTES:
             raise HTTPException(413, "frames zip missing or too large")
-        call = run_colmap.spawn(body, max(1024, min(16384, max_features)))
+        call = await run_colmap.spawn.aio(body, max(1024, min(16384, max_features)))
         return {"id": call.object_id}
 
     @web.get("/jobs/{call_id}")
