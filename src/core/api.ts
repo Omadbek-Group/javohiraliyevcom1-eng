@@ -58,8 +58,11 @@ export function getBaseUrl(): string | null {
 
 export const isBackendConfigured = (): boolean => getBaseUrl() !== null;
 
-function preflight(): string {
-  const base = getBaseUrl();
+/** Smart Scan video jobs can run on a stronger server of their own (VITE_SCAN_SERVER_URL), the rest stays on serverUrl. */
+const SCAN_BASE = (import.meta.env.VITE_SCAN_SERVER_URL ?? '').trim().replace(/\/+$/, '');
+
+function preflight(path: string): string {
+  const base = path.startsWith('/api/scan') && /^https:\/\//.test(SCAN_BASE) ? SCAN_BASE : getBaseUrl();
   if (!base) throw new NotConfiguredError();
   if (getSettings().offlineMode) throw new OfflineError(true);
   if (!isOnline()) throw new OfflineError(false);
@@ -98,7 +101,7 @@ export interface RequestOptions {
 
 /** JSON request with timeout and typed errors. */
 export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const base = preflight();
+  const base = preflight(path);
   const ctrl = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -143,7 +146,7 @@ export interface UploadOptions {
 export function apiUpload<T>(path: string, form: FormData, opts: UploadOptions = {}): Promise<T> {
   let base: string;
   try {
-    base = preflight();
+    base = preflight(path);
   } catch (e) {
     return Promise.reject(e);
   }
