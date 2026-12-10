@@ -110,6 +110,24 @@ export function dueState(stage: Pick<Stage, 'status' | 'endDate'>, today: string
 /** Start must not be after end (both optional). */
 export const datesInOrder = (start: string | null, end: string | null): boolean => !start || !end || start <= end;
 
+export type StagePatch = Partial<Pick<Stage, 'status' | 'startDate' | 'endDate' | 'tasks' | 'cost' | 'note'>>;
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Saves user edits of one stage. Validates against the stored record so a lone end date
+ * cannot land before an existing start date. Throws 'datesOrder' | 'invalidDate' | 'invalidCost'.
+ */
+export async function saveStage(id: string, patch: StagePatch): Promise<Stage> {
+  const current = await stagesRepo.findById(id);
+  if (!current) throw new Error('stageNotFound');
+  const next = { ...current, ...patch };
+  for (const d of [next.startDate, next.endDate]) if (d !== null && !DAY_RE.test(d)) throw new Error('invalidDate');
+  if (!datesInOrder(next.startDate, next.endDate)) throw new Error('datesOrder');
+  if (next.cost !== null && (!Number.isFinite(next.cost) || next.cost < 0)) throw new Error('invalidCost');
+  return stagesRepo.update(id, patch);
+}
+
 // --- immutable task helpers -------------------------------------------------------------------------
 
 export const addTask = (stage: Stage, text: string): Stage['tasks'] => [...stage.tasks, { id: uid('task'), text: text.trim(), done: false }];

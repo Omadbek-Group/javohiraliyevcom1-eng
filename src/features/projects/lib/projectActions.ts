@@ -57,6 +57,19 @@ export async function duplicateProject(source: Project, copyName: string): Promi
   return copy;
 }
 
+/** Saves edited wizard details (+ planned budget). The model keeps the project name. */
+export async function updateProjectDetails(id: string, details: ValidDetails, budget: number | null): Promise<Project> {
+  if (budget !== null && (!Number.isFinite(budget) || budget < 0)) throw new Error('invalidBudget');
+  return projectsRepo.update(id, (cur) => ({
+    name: details.name,
+    totalArea: details.totalArea,
+    floorsCount: details.floorsCount,
+    address: details.address,
+    budget,
+    house: cur.house ? { ...cur.house, name: details.name } : cur.house,
+  }));
+}
+
 export const setArchived = (id: string, archived: boolean): Promise<Project> => projectsRepo.update(id, { archived });
 
 export interface LinkedCounts {
