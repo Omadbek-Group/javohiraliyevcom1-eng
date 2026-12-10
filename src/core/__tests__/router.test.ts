@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { currentEntry, goBack, handleBack, navigate, pushBackHandler, resetTo, routerStore, setRootBackHandler, switchTab } from '../router/router';
+import { currentEntry, goBack, handleBack, navigate, pushBackHandler, resetTo, routerStore, setRootBackHandler, startBrowserHistory, switchTab } from '../router/router';
 
 describe('router', () => {
   beforeEach(() => resetTo('home'));
@@ -53,5 +53,37 @@ describe('router', () => {
     resetTo('onboarding');
     expect(routerStore.get().stack).toHaveLength(1);
     expect(goBack()).toBe(false);
+  });
+});
+
+describe('browser history (web build)', () => {
+  /** Browsers fire popstate (state = null) and then hashchange when the user edits the hash or opens a link. */
+  const editHash = (hash: string): void => {
+    history.pushState(null, '', hash);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  };
+
+  it('a manual hash edit opens that screen instead of acting as back', () => {
+    resetTo('home');
+    const stop = startBrowserHistory();
+    navigate('settings');
+    editHash('#/calc');
+    expect(currentEntry().name).toBe('calcHub');
+    expect(routerStore.get().stack.map((e) => e.name)).toEqual(['home', 'settings', 'calcHub']);
+    expect(location.hash).toBe('#/calc');
+    stop();
+  });
+
+  it('the browser back button still pops one screen', () => {
+    resetTo('home');
+    const stop = startBrowserHistory();
+    navigate('settings');
+    navigate('backup');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: { usta: 'guard' } }));
+    expect(currentEntry().name).toBe('settings');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: { usta: 'base' } }));
+    expect(currentEntry().name).toBe('home');
+    stop();
   });
 });

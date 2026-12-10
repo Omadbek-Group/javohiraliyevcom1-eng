@@ -1,20 +1,31 @@
-import { useLiveQuery, estimatesRepo } from '../../core/db';
+import { useState } from 'react';
+import { useLiveQuery, estimatesRepo, type EstimateItem } from '../../core/db';
 import { useT } from '../../core/i18n';
 import { navigate, useParams } from '../../core/router';
-import { Button, Card, EmptyState, ListGroup, ListItem, Screen, toast } from '../../core/ui';
+import { Button, Card, confirmDialog, EmptyState, ListGroup, ListItem, NumberField, Screen, toast } from '../../core/ui';
 import { safeFileName } from '../../core/files';
 import { shareFile } from '../../core/share';
+import { parseDecimal } from '../../core/validation';
 import { estimateI18n } from './i18n';
+import { refreshEstimatePrices, removeEstimateItem, updateEstimateItem, type EstimateItemPatch } from './api';
 import { estimatePdf, estimateSpent, estimateTotal, estimateXlsx } from './exports';
 
 const money = (n: number) => `${n.toLocaleString()} UZS`;
+const toRaw = (n: number | null): string => (n === null ? '' : String(n));
 
 export function EstimatesScreen() {
   const t = useT(estimateI18n);
   const { data } = useLiveQuery(() => estimatesRepo.findAll(), [estimatesRepo]);
   return (
     <Screen title={t('title')}>
-      {data && data.length === 0 && <EmptyState icon="estimate" title={t('empty')} />}
+      {data && data.length === 0 && (
+        <EmptyState
+          icon="estimate"
+          title={t('empty')}
+          description={t('emptyHint')}
+          action={<Button icon="calculator" onClick={() => navigate('calcHub')}>{t('openCalc')}</Button>}
+        />
+      )}
       {data && data.length > 0 && (
         <ListGroup>
           {data.map((e) => (
@@ -23,6 +34,55 @@ export function EstimatesScreen() {
         </ListGroup>
       )}
     </Screen>
+  );
+}
+
+/** One line of the estimate: price and spent are edited in place and saved on blur. */
+function EstimateItemCard({ estimateId, item }: { estimateId: string; item: EstimateItem }) {
+  const t = useT(estimateI18n);
+  const [price, setPrice] = useState(toRaw(item.unitPrice));
+  const [spent, setSpent] = useState(toRaw(item.spent));
+  const [error, setError] = useState<{ price?: string; spent?: string }>({});
+
+  const save = async (patch: EstimateItemPatch, field: 'price' | 'spent') => {
+    try {
+      await updateEstimateItem(estimateId, item.id, patch);
+      setError((cur) => ({ ...cur, [field]: undefined }));
+    } catch {
+      setError((cur) => ({ ...cur, [field]: t('invalidMoney') }));
+    }
+  };
+
+  const savePrice = () => {
+    const n = price.trim() === '' ? null : parseDecimal(price);
+    if (price.trim() !== '' && n === null) return setError((cur) => ({ ...cur, price: t('invalidMoney') }));
+    if (n !== item.unitPrice) void save({ unitPrice: n }, 'price');
+  };
+
+  const saveSpent = () => {
+    const n = spent.trim() === '' ? 0 : parseDecimal(spent);
+    if (n === null) return setError((cur) => ({ ...cur, spent: t('invalidMoney') }));
+    if (n !== item.spent) void save({ spent: n }, 'spent');
+  };
+
+  const remove = async () => {
+    const ok = await confirmDialog({ title: t('removeConfirm'), message: item.name, tone: 'danger', confirmLabel: t('remove') });
+    if (ok) await removeEstimateItem(estimateId, item.id);
+  };
+
+  const lineTotal = item.unitPrice === null ? null : item.quantity * item.unitPrice;
+  return (
+    <Card>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <strong>{item.name}</strong>
+        <Button variant="ghost" icon="trash" aria-label={t('remove')} onClick={() => void remove()} />
+      </div>
+      <p>{item.quantity} {item.unit} · {lineTotal === null ? t('noPrice') : `${t('total')}: ${money(lineTotal)}`}</p>
+      <div className="row">
+        <NumberField label={t('unitPrice')} value={price} onChange={setPrice} onBlur={savePrice} unit="UZS" error={error.price} />
+        <NumberField label={t('spent')} value={spent} onChange={setSpent} onBlur={saveSpent} unit="UZS" error={error.spent} />
+      </div>
+    </Card>
   );
 }
 
@@ -37,6 +97,15 @@ export function EstimateDetailScreen() {
       toast.error(t('exportFailed'));
     }
   };
+  const refreshPrices = async () => {
+    try {
+      await refreshEstimatePrices(id);
+      toast.success(t('pricesUpdated'));
+    } catch {
+      toast.error(t('exportFailed'));
+    }
+  };
+  const hasCatalogLinks = Boolean(e?.items.some((i) => i.materialId));
   return (
     <Screen title={e?.title ?? t('title')}>
       {!loading && !e && <EmptyState icon="estimate" title={t('empty')} />}
@@ -50,12 +119,9 @@ export function EstimateDetailScreen() {
             <Button variant="secondary" icon="pdf" onClick={() => exportFile(estimatePdf(e), `${e.title}.pdf`)}>{t('pdf')}</Button>
             <Button variant="secondary" icon="excel" onClick={() => exportFile(estimateXlsx(e), `${e.title}.xlsx`)}>{t('excel')}</Button>
           </div>
-          {e.items.map((i) => (
-            <Card key={i.id}>
-              <strong>{i.name}</strong>
-              <p>{i.quantity} {i.unit} · {i.unitPrice === null ? t('noPrice') : money(i.unitPrice)}</p>
-            </Card>
-          ))}
+          {hasCatalogLinks && <Button variant="outline" icon="refresh" onClick={() => void refreshPrices()}>{t('refreshPrices')}</Button>}
+          {e.items.length === 0 && <EmptyState compact icon="estimate" title={t('empty')} description={t('emptyHint')} />}
+          {e.items.map((i) => <EstimateItemCard key={i.id} estimateId={e.id} item={i} />)}
         </div>
       )}
     </Screen>

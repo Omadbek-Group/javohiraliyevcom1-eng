@@ -22,6 +22,22 @@ export async function addToEstimate(projectId: string | null, items: readonly Es
   return estimatesRepo.create({ projectId, title: translate(estimateI18n, 'title'), plannedBudget: null, items: newItems });
 }
 
+/** Editable money fields of one line. unitPrice null = "not entered" (never stored as a fake 0). */
+export type EstimateItemPatch = Partial<Pick<EstimateItem, 'unitPrice' | 'spent'>>;
+
+const isValidMoney = (n: number | null | undefined): boolean => n === undefined || n === null || (Number.isFinite(n) && n >= 0);
+
+export async function updateEstimateItem(estimateId: string, itemId: string, patch: EstimateItemPatch): Promise<Estimate> {
+  if (!isValidMoney(patch.unitPrice) || patch.spent === null || !isValidMoney(patch.spent)) throw new Error('invalidValue');
+  return estimatesRepo.update(estimateId, (cur) => ({
+    items: cur.items.map((item) => (item.id === itemId ? { ...item, ...patch } : item)),
+  }));
+}
+
+export async function removeEstimateItem(estimateId: string, itemId: string): Promise<Estimate> {
+  return estimatesRepo.update(estimateId, (cur) => ({ items: cur.items.filter((item) => item.id !== itemId) }));
+}
+
 export async function refreshEstimatePrices(estimateId: string): Promise<Estimate> {
   const estimate = await estimatesRepo.findById(estimateId); if (!estimate) throw new Error('estimateNotFound');
   const materials = await materialsRepo.findAll(); const byId = new Map(materials.map((m) => [m.id, m]));
