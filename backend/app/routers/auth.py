@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 
 from ..masters import repository as repo
 from ..masters.db import connect
+from ..clientip import client_ip
 from ..masters.ratelimit import login_limiter
 from ..masters.schemas import LoginIn, RegisterIn
 from ..masters.security import TOKEN_TTL_SECONDS, auth_configured, create_token, current_user_id, hash_password, verify_password
@@ -34,7 +35,7 @@ def _session(user: sqlite3.Row, master_id: str | None) -> dict[str, Any]:
 
 
 def _client_key(request: Request, email: str) -> str:
-    host = request.client.host if request.client else "unknown"
+    host = client_ip(request)
     return f"{host}|{email}"
 
 

@@ -12,7 +12,7 @@ export const uz = {
     step: 'Qadam {current} / {total}',
     language: { title: 'Tilni tanlang', subtitle: 'Keyinroq Sozlamalarda oʻzgartirishingiz mumkin.' },
     slides: {
-      calc: { title: 'Qurilish hisob-kitoblarini oson bajaring.', body: 'Gʻisht, beton, kafel, boʻyoq va boshqa 35 ta kalkulyator — formulasi koʻrinib turadi, natija saqlanadi.' },
+      calc: { title: 'Qurilish hisob-kitoblarini oson bajaring.', body: 'Gʻisht, beton, kafel, boʻyoq va boshqa 36 ta kalkulyator — formulasi koʻrinib turadi, natija saqlanadi.' },
       studio: { title: 'Orzuingizdagi uyni 3D shaklda yarating.', body: '2D reja chizing, devor, eshik va deraza qoʻshing, uyni 3D koʻrinishda aylantirib koʻring.' },
       scan: { title: 'Kamera yordamida xonalarni skanerlang.', body: 'Xonani videoga oling va oʻlchamlarini aniqlang. Kamera oʻlchovlari taxminiy — metr bilan tekshiring.' },
       costs: { title: 'Qurilish xarajatlaringizni boshqaring.', body: 'Smeta tuzing, sarflangan va qolgan budjetni kuzating, PDF yoki Excel shaklida ulashing.' },

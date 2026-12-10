@@ -14,7 +14,7 @@ export const en: Shape<typeof uz> = {
     step: 'Step {current} of {total}',
     language: { title: 'Choose your language', subtitle: 'You can change it later in Settings.' },
     slides: {
-      calc: { title: 'Do construction calculations with ease.', body: 'Brick, concrete, tile, paint and 35 calculators in total — the formula is shown and results are saved.' },
+      calc: { title: 'Do construction calculations with ease.', body: 'Brick, concrete, tile, paint and 36 calculators in total — the formula is shown and results are saved.' },
       studio: { title: 'Create your dream home in 3D.', body: 'Draw a 2D plan, add walls, doors and windows, and orbit the house in 3D.' },
       scan: { title: 'Scan rooms with your camera.', body: 'Record a room on video and get its dimensions. Camera measurements are approximate — verify with a tape.' },
       costs: { title: 'Manage your construction costs.', body: 'Build an estimate, track spent and remaining budget, share it as PDF or Excel.' },

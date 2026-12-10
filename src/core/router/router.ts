@@ -159,8 +159,16 @@ export function startBrowserHistory(): () => void {
   if (started || typeof window === 'undefined') return () => undefined;
   started = true;
   syncUrl();
+  // Entries we created carry a marker; a fresh entry from a typed hash or a link has state === null.
+  history.replaceState({ usta: 'base' }, '', location.hash);
   history.pushState({ usta: 'guard' }, '', location.hash);
-  const onPop = () => {
+  const onPop = (e: PopStateEvent) => {
+    const marker = (e.state as { usta?: unknown } | null)?.usta;
+    if (marker !== 'guard' && marker !== 'base') {
+      // Forward navigation to a new hash — adopt it as our guard; the hashchange handler pushes the route.
+      history.replaceState({ usta: 'guard' }, '', location.hash);
+      return;
+    }
     handleBack();
     history.pushState({ usta: 'guard' }, '', location.hash);
   };

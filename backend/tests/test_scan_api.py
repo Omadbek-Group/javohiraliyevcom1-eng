@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.config import get_settings
 from app.main import app
+from app.routers import scan as scan_router
 from app.scan import pipeline
 from app.scan.settings import get_scan_settings
 from tests.test_scan_synthetic import box_room, write_pan_video
@@ -27,6 +28,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     monkeypatch.setattr(s, "scan_chunk_mb", 1)
     monkeypatch.setattr(s, "scan_max_video_mb", 50)
     monkeypatch.setattr(s, "colmap_path", str(tmp_path / "missing" / "colmap.exe"))
+    scan_router.create_limiter.reset()  # each test is a fresh user
     yield TestClient(app)
 
 

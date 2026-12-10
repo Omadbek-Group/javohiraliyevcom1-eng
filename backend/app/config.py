@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     usta_cors_origins: str = ""
     usta_max_upload_mb: int = Field(default=500, ge=1, le=4096)
     usta_storage_dir: str = "storage"
+    # Reverse proxies in front of the app that append X-Forwarded-For (HF Space = 1; direct = 0).
+    usta_proxy_hops: int = Field(default=0, ge=0, le=5)
 
     anthropic_api_key: str = ""
     anthropic_model: str = ""

@@ -77,7 +77,7 @@ export function ScanHub() {
   } else if (!avail.available) {
     body = (
       <div className="stack">
-        <Notice tone="warning">{t('unsupported', { reason: avail.reason ?? avail.ar })}</Notice>
+        <Notice tone="warning">{avail.reason === 'not_native' ? t('notNative') : t('unsupported', { reason: avail.reason ?? avail.ar })}</Notice>
         <Button block icon="edit" onClick={() => navigate('scanDims')}>{t('dims.open')}</Button>
         <Button block variant="outline" icon="video" onClick={() => navigate('scanVideo')}>{t('video.open')}</Button>
         <Button block variant="ghost" icon="cube" onClick={() => navigate('studioHub')}>{t('studio')}</Button>

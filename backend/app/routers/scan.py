@@ -7,9 +7,11 @@ Job ids are 128-bit random tokens validated by storage.safe_child (no path trave
 import json
 from typing import Any, Literal, NoReturn
 
-from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from ..ai.ratelimit import TokenBucket, retry_after_header
+from ..clientip import client_ip
 from ..scan import colmap, jobs, pipeline, worker
 from ..scan.errors import SCALE_REFERENCE_UNAVAILABLE, SERVER_RESTARTED, PipelineError
 from ..scan.settings import get_scan_settings
@@ -17,6 +19,9 @@ from ..scan.upload import UploadRejected, append_chunk
 from ..storage import area_dir
 
 router = APIRouter()
+
+# Each job can be hundreds of MB and minutes of CPU: a few new jobs per user per hour.
+create_limiter = TokenBucket(capacity=6, per_seconds=3600)
 
 ALLOWED_MIME_PREFIXES = ("video/",)
 NEUTRAL_MIME = ("", "application/octet-stream")
@@ -75,9 +80,14 @@ def capabilities() -> dict[str, Any]:
 
 
 @router.post("/jobs", status_code=201)
-def create_job(body: CreateJob) -> jobs.Job:
+def create_job(body: CreateJob, request: Request) -> jobs.Job:
     s = get_scan_settings()
+    wait = create_limiter.take(client_ip(request))
+    if wait > 0:
+        raise HTTPException(429, detail={"code": "RATE_LIMITED", "message": "too many scan jobs, try later"}, headers=retry_after_header(wait))
     jobs.cleanup_expired(area_dir("scan"))
+    if jobs.count_active(area_dir("scan")) >= s.scan_max_active_jobs:
+        _error(503, "SCAN_BUSY", "the scan server is busy, try again later")
     ext = jobs.extension_of(body.fileName)
     if ext is None:
         _error(415, "UNSUPPORTED_FILE_TYPE", f"allowed: {', '.join(jobs.ALLOWED_EXTENSIONS)}")

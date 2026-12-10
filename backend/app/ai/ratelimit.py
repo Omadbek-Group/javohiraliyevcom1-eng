@@ -33,6 +33,11 @@ class TokenBucket:
             self._buckets[key] = (tokens, now)
             return (1 - tokens) / self.rate
 
+    def reset(self) -> None:
+        """Forgets all clients (tests, admin restart)."""
+        with self._lock:
+            self._buckets.clear()
+
     def _prune(self, now: float) -> None:
         full_after = self.capacity / self.rate
         self._buckets = {k: v for k, v in self._buckets.items() if now - v[1] < full_after}
