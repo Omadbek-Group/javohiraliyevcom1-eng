@@ -19,7 +19,7 @@ const COMMON_UNIT: Partial<Record<UnitSym, string>> = {
   pcs: 'pcs', bag: 'pack', roll: 'roll', sheet: 'sheet', sotix: 'sotix',
 };
 const iconOf = (id: string): IconName => {
-  const map: Record<string, IconName> = { gasBlock: 'block', foamBlock: 'block', cinderBlock: 'block', roofing: 'roof', wallArea: 'wall', floorArea: 'floor', ceilingArea: 'ceiling', roomVolume: 'volume', landArea: 'land', squareMeter: 'area', cubicMeter: 'volume', materialCost: 'price', labor: 'worker', transport: 'truck', converter: 'convert' };
+  const map: Record<string, IconName> = { plasterCement: 'plaster', gasBlock: 'block', foamBlock: 'block', cinderBlock: 'block', roofing: 'roof', wallArea: 'wall', floorArea: 'floor', ceilingArea: 'ceiling', roomVolume: 'volume', landArea: 'land', squareMeter: 'area', cubicMeter: 'volume', materialCost: 'price', labor: 'worker', transport: 'truck', converter: 'convert' };
   return map[id] ?? (id as IconName);
 };
 

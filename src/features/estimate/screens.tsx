@@ -5,16 +5,17 @@ import { navigate, useParams } from '../../core/router';
 import { Button, Card, confirmDialog, EmptyState, ListGroup, ListItem, NumberField, Screen, toast } from '../../core/ui';
 import { safeFileName } from '../../core/files';
 import { shareFile } from '../../core/share';
+import { useFormat } from '../../core/format';
 import { parseDecimal } from '../../core/validation';
 import { estimateI18n } from './i18n';
 import { refreshEstimatePrices, removeEstimateItem, updateEstimateItem, type EstimateItemPatch } from './api';
-import { estimatePdf, estimateSpent, estimateTotal, estimateXlsx } from './exports';
+import { estimatePdf, estimateSpent, estimateTotal, estimateXlsx, unitLabel } from './exports';
 
-const money = (n: number) => `${n.toLocaleString()} UZS`;
 const toRaw = (n: number | null): string => (n === null ? '' : String(n));
 
 export function EstimatesScreen() {
   const t = useT(estimateI18n);
+  const fmt = useFormat();
   const { data } = useLiveQuery(() => estimatesRepo.findAll(), [estimatesRepo]);
   return (
     <Screen title={t('title')}>
@@ -29,7 +30,7 @@ export function EstimatesScreen() {
       {data && data.length > 0 && (
         <ListGroup>
           {data.map((e) => (
-            <ListItem key={e.id} icon="estimate" title={e.title} subtitle={`${t('total')}: ${money(estimateTotal(e))}`} chevron onPress={() => navigate('estimateDetail', { id: e.id })} />
+            <ListItem key={e.id} icon="estimate" title={e.title} subtitle={`${t('total')}: ${fmt.money(estimateTotal(e))}`} chevron onPress={() => navigate('estimateDetail', { id: e.id })} />
           ))}
         </ListGroup>
       )}
@@ -40,6 +41,7 @@ export function EstimatesScreen() {
 /** One line of the estimate: price and spent are edited in place and saved on blur. */
 function EstimateItemCard({ estimateId, item }: { estimateId: string; item: EstimateItem }) {
   const t = useT(estimateI18n);
+  const fmt = useFormat();
   const [price, setPrice] = useState(toRaw(item.unitPrice));
   const [spent, setSpent] = useState(toRaw(item.spent));
   const [error, setError] = useState<{ price?: string; spent?: string }>({});
@@ -77,7 +79,7 @@ function EstimateItemCard({ estimateId, item }: { estimateId: string; item: Esti
         <strong>{item.name}</strong>
         <Button variant="ghost" icon="trash" aria-label={t('remove')} onClick={() => void remove()} />
       </div>
-      <p>{item.quantity} {item.unit} · {lineTotal === null ? t('noPrice') : `${t('total')}: ${money(lineTotal)}`}</p>
+      <p>{fmt.number(item.quantity)} {unitLabel(item.unit)} · {lineTotal === null ? t('noPrice') : `${t('total')}: ${fmt.money(lineTotal)}`}</p>
       <div className="row">
         <NumberField label={t('unitPrice')} value={price} onChange={setPrice} onBlur={savePrice} unit="UZS" error={error.price} />
         <NumberField label={t('spent')} value={spent} onChange={setSpent} onBlur={saveSpent} unit="UZS" error={error.spent} />
@@ -88,6 +90,7 @@ function EstimateItemCard({ estimateId, item }: { estimateId: string; item: Esti
 
 export function EstimateDetailScreen() {
   const t = useT(estimateI18n);
+  const fmt = useFormat();
   const { id } = useParams<'estimateDetail'>();
   const { data: e, loading } = useLiveQuery(() => estimatesRepo.findById(id), [estimatesRepo], [id]);
   const exportFile = async (make: Promise<Blob>, name: string) => {
@@ -112,8 +115,8 @@ export function EstimateDetailScreen() {
       {e && (
         <div className="stack">
           <Card>
-            <p>{t('total')}: {money(estimateTotal(e))}</p>
-            <p>{t('spent')}: {money(estimateSpent(e))}</p>
+            <p>{t('total')}: {fmt.money(estimateTotal(e))}</p>
+            <p>{t('spent')}: {fmt.money(estimateSpent(e))}</p>
           </Card>
           <div className="row">
             <Button variant="secondary" icon="pdf" onClick={() => exportFile(estimatePdf(e), `${e.title}.pdf`)}>{t('pdf')}</Button>

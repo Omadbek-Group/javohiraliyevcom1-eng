@@ -2,7 +2,7 @@ import { convert } from '../../core/units';
 
 export type FieldKey =
   | 'length' | 'width' | 'height' | 'thickness' | 'count' | 'waste' | 'price' | 'area' | 'rate'
-  | 'days' | 'workers' | 'distance' | 'trips' | 'opening' | 'pitch' | 'coverage' | 'coats';
+  | 'days' | 'workers' | 'distance' | 'trips' | 'opening' | 'pitch' | 'coverage' | 'coats' | 'perimeter' | 'doors';
 export type OutKey =
   | 'area' | 'volume' | 'length' | 'count' | 'bags' | 'weight' | 'liters' | 'rolls' | 'sheets'
   | 'sotix' | 'cost' | 'posts' | 'feet' | 'inches' | 'centimeters' | 'millimeters';
@@ -129,8 +129,15 @@ export const CALCULATORS: readonly CalcDef[] = [
   {
     id: 'plaster', category: 'finish', estimate: 'bags',
     inputs: [...WALL_IN, f('thickness', 20, 'mm')],
-    formula: 'M = (L×H − S) × t × 0.85 kg',
+    formula: 'M = (L×H − S) × t × 0.85 kg; N = M / 30 kg',
     compute: (v) => { const kg = net(v) * v.thickness * 0.85; return [o('weight', kg, 'kg'), o('bags', Math.ceil(kg / 30), 'bag')]; },
+  },
+  {
+    // ready-mixed cement-sand plaster (M150 class): ~1.7 kg per m² per mm, sold in 25 kg bags
+    id: 'plasterCement', category: 'finish', estimate: 'bags',
+    inputs: [...WALL_IN, f('thickness', 20, 'mm')],
+    formula: 'M = (L×H − S) × t × 1.7 kg; N = M / 25 kg',
+    compute: (v) => { const kg = net(v) * v.thickness * 1.7; return [o('weight', kg, 'kg'), o('bags', Math.ceil(kg / 25), 'bag')]; },
   },
   {
     id: 'putty', category: 'finish', estimate: 'weight',
@@ -140,9 +147,9 @@ export const CALCULATORS: readonly CalcDef[] = [
   },
   {
     id: 'baseboard', category: 'finish', estimate: 'count',
-    inputs: [f('length', 16, 'm'), f('width', 0.9, 'm'), waste(5)],
+    inputs: [f('perimeter', 16, 'm'), f('doors', 0.9, 'm'), waste(5)],
     formula: 'N = (P − d) × (1 + w) / 2.5',
-    compute: (v) => { const len = Math.max(0, v.length - v.width); return [o('length', len, 'm'), o('count', Math.ceil((len * k(v.waste)) / 2.5), 'pcs')]; },
+    compute: (v) => { const len = Math.max(0, v.perimeter - v.doors); return [o('length', len, 'm'), o('count', Math.ceil((len * k(v.waste)) / 2.5), 'pcs')]; },
   },
   {
     id: 'roofing', category: 'roof', estimate: 'area',
@@ -211,7 +218,7 @@ export const CALCULATORS: readonly CalcDef[] = [
 export const findCalculator = (id: string): CalcDef | undefined => CALCULATORS.find((c) => c.id === id);
 
 /** Fields that must be strictly positive (a zero dimension makes the result meaningless). */
-const POSITIVE: ReadonlySet<FieldKey> = new Set(['length', 'width', 'height', 'thickness', 'area', 'coverage', 'distance']);
+const POSITIVE: ReadonlySet<FieldKey> = new Set(['length', 'width', 'height', 'thickness', 'area', 'coverage', 'distance', 'perimeter']);
 
 /** Parses raw text inputs; returns the invalid field ids when any value is unusable. */
 export function parseInputs(def: CalcDef, raw: Readonly<Record<string, string | undefined>>):
