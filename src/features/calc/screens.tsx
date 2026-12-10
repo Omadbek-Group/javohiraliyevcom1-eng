@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { calculationsRepo, useLiveQuery, type Calculation } from '../../core/db';
 import { formatMoney, formatNumber, formatDate } from '../../core/format';
 import { common, useT } from '../../core/i18n';
@@ -11,6 +11,7 @@ import {
 import { addToEstimate } from '../estimate/api';
 import { CALCULATORS, findCalculator, parseInputs, runCalculator, type CalcDef, type CategoryKey, type Out, type UnitSym } from './calculators';
 import { calcI18n } from './i18n';
+import './calc.css';
 
 const CATEGORIES: readonly CategoryKey[] = ['walls', 'mixes', 'finish', 'roof', 'geometry', 'money', 'units'];
 /** Units that have a translated label in common.unit. */
@@ -33,6 +34,237 @@ function formatOut(o: Out, unit: (u: UnitSym) => string): string {
 }
 
 export function CalcHub() {
+  const t = useT(calcI18n);
+  const [mode, setMode] = useState<'scientific' | 'construction'>('scientific');
+  return (
+    <Screen title={t('title')} back={false} actions={<IconButton icon="save" label={t('saved')} onClick={() => navigate('savedCalculations')} />} className="calc-screen">
+      <div className="calc-mode-switch" role="tablist" aria-label={t('title')}>
+        <button type="button" role="tab" aria-selected={mode === 'scientific'} className={mode === 'scientific' ? 'is-active' : ''} onClick={() => setMode('scientific')}>Oddiy kalkulyator</button>
+        <button type="button" role="tab" aria-selected={mode === 'construction'} className={mode === 'construction' ? 'is-active' : ''} onClick={() => setMode('construction')}>Qurilish hisoblari</button>
+      </div>
+      {mode === 'scientific' ? <ScientificCalculator /> : <ConstructionCalculators />}
+    </Screen>
+  );
+}
+
+type CalculatorHistory = { id: number; expression: string; result: string };
+
+function formatExpression(expression: string): string {
+  return expression.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−').replace(/\bpi\b/g, 'π');
+}
+
+function evaluateExpression(expression: string, angleMode: 'deg' | 'rad'): number {
+  const source = expression.replace(/\s/g, '');
+  const tokens = source.match(/(?:\d*\.?\d+(?:e[+-]?\d+)?)|[A-Za-z]+|./gi);
+  if (!tokens || tokens.join('') !== source) throw new Error('Xato ifoda');
+  let index = 0;
+  const toRadians = (value: number) => angleMode === 'deg' ? value * Math.PI / 180 : value;
+  const fromRadians = (value: number) => angleMode === 'deg' ? value * 180 / Math.PI : value;
+
+  const parseExpression = (): number => {
+    let value = parseTerm();
+    while (index < tokens.length && (tokens[index] === '+' || tokens[index] === '-')) {
+      const op = tokens[index++];
+      const right = parseTerm();
+      value = op === '+' ? value + right : value - right;
+    }
+    return value;
+  };
+  const parseTerm = (): number => {
+    let value = parseUnary();
+    while (index < tokens.length && (tokens[index] === '*' || tokens[index] === '/' || tokens[index] === '%')) {
+      const op = tokens[index++];
+      const right = parseUnary();
+      if (op === '/' && right === 0) throw new Error('Nolga bo‘lish mumkin emas');
+      value = op === '*' ? value * right : op === '/' ? value / right : value % right;
+    }
+    return value;
+  };
+  const parseUnary = (): number => {
+    if (tokens[index] === '+') { index++; return parseUnary(); }
+    if (tokens[index] === '-') { index++; return -parseUnary(); }
+    return parsePower();
+  };
+  const parsePower = (): number => {
+    let value = parsePostfix();
+    if (tokens[index] === '^') {
+      index++;
+      value = Math.pow(value, parseUnary());
+    }
+    return value;
+  };
+  const parsePostfix = (): number => {
+    let value = parsePrimary();
+    while (tokens[index] === '!') {
+      index++;
+      if (!Number.isInteger(value) || value < 0 || value > 170) throw new Error('Noto‘g‘ri faktorial');
+      let result = 1;
+      for (let i = 2; i <= value; i++) result *= i;
+      value = result;
+    }
+    return value;
+  };
+  const parsePrimary = (): number => {
+    const token = tokens[index++];
+    if (token === undefined) throw new Error('Natija to‘liq emas');
+    if (token === '(') {
+      const value = parseExpression();
+      if (tokens[index] !== ')') throw new Error('Qavs yopilmagan');
+      index++;
+      return value;
+    }
+    if (/^(?:\d|\.)/.test(token)) {
+      const value = Number(token);
+      if (!Number.isFinite(value)) throw new Error('Noto‘g‘ri son');
+      return value;
+    }
+    const name = token.toLowerCase();
+    if (name === 'pi') return Math.PI;
+    if (name === 'e') return Math.E;
+    const functions: Record<string, (value: number) => number> = {
+      sin: (v) => Math.sin(toRadians(v)), cos: (v) => Math.cos(toRadians(v)), tan: (v) => Math.tan(toRadians(v)),
+      asin: (v) => fromRadians(Math.asin(v)), acos: (v) => fromRadians(Math.acos(v)), atan: (v) => fromRadians(Math.atan(v)),
+      log: (v) => Math.log10(v), ln: (v) => Math.log(v), sqrt: (v) => Math.sqrt(v), abs: (v) => Math.abs(v),
+      exp: (v) => Math.exp(v), floor: (v) => Math.floor(v), ceil: (v) => Math.ceil(v),
+    };
+    if (functions[name]) {
+      if (tokens[index] !== '(') throw new Error('Argument kiritilmagan');
+      index++;
+      const value = parseExpression();
+      if (tokens[index] !== ')') throw new Error('Qavs yopilmagan');
+      index++;
+      const result = functions[name](value);
+      if (!Number.isFinite(result)) throw new Error('Natija aniqlanmadi');
+      return result;
+    }
+    throw new Error('Nomaʼlum qiymat');
+  };
+
+  const result = parseExpression();
+  if (index !== tokens.length) throw new Error('Xato ifoda');
+  if (!Number.isFinite(result)) throw new Error('Natija aniqlanmadi');
+  return result;
+}
+
+function ScientificCalculator() {
+  const [expression, setExpression] = useState('');
+  const [result, setResult] = useState('0');
+  const [angleMode, setAngleMode] = useState<'deg' | 'rad'>('deg');
+  const [inverse, setInverse] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [memory, setMemory] = useState(0);
+  const [history, setHistory] = useState<CalculatorHistory[]>(() => {
+    try { return JSON.parse(localStorage.getItem('usta360-calculator-history') ?? '[]') as CalculatorHistory[]; } catch { return []; }
+  });
+
+  useEffect(() => {
+    localStorage.setItem('usta360-calculator-history', JSON.stringify(history));
+  }, [history]);
+
+  const append = (value: string) => setExpression((current) => current + value);
+  const clear = () => { setExpression(''); setResult('0'); };
+  const calculate = () => {
+    if (!expression.trim()) return;
+    try {
+      const value = evaluateExpression(expression, angleMode);
+      const formatted = Number.isInteger(value) ? String(value) : Number(value.toPrecision(12)).toString();
+      setResult(formatted);
+      setHistory((items) => [{ id: Date.now(), expression: formatExpression(expression), result: formatted }, ...items].slice(0, 30));
+    } catch (error) {
+      setResult(error instanceof Error ? error.message : 'Xato');
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (/^[0-9+\-*/().%^]$/.test(event.key)) append(event.key);
+      if (event.key === 'Enter' || event.key === '=') { event.preventDefault(); calculate(); }
+      if (event.key === 'Backspace') setExpression((value) => value.slice(0, -1));
+      if (event.key === 'Escape') clear();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const appendFunction = (normal: string, inverseName: string) => append(`${inverse ? inverseName : normal}(`);
+  const scientific = [
+    { label: 'MC', action: () => setMemory(0) },
+    { label: 'MR', action: () => append(String(memory)) },
+    { label: 'M+', action: () => { const value = Number(result); if (Number.isFinite(value)) setMemory((m) => m + value); } },
+    { label: 'M-', action: () => { const value = Number(result); if (Number.isFinite(value)) setMemory((m) => m - value); } },
+    { label: '2nd', action: () => setInverse((value) => !value), active: inverse },
+  ];
+  const functionKeys = [
+    { label: inverse ? 'asin' : 'sin', action: () => appendFunction('sin', 'asin') },
+    { label: inverse ? 'acos' : 'cos', action: () => appendFunction('cos', 'acos') },
+    { label: inverse ? 'atan' : 'tan', action: () => appendFunction('tan', 'atan') },
+    { label: 'ln', action: () => append('ln(') },
+    { label: 'log', action: () => append('log(') },
+    { label: '√', action: () => append('sqrt(') },
+    { label: 'xʸ', action: () => append('^') },
+    { label: 'x!', action: () => append('!') },
+    { label: 'π', action: () => append('pi') },
+    { label: 'e', action: () => append('e') },
+  ];
+  const keypad: { label: ReactNode; value?: string; action?: () => void; tone?: 'operator' | 'equal' | 'utility' }[] = [
+    { label: angleMode === 'deg' ? 'DEG' : 'RAD', action: () => setAngleMode((mode) => mode === 'deg' ? 'rad' : 'deg'), tone: 'utility' },
+    { label: '(', value: '(', tone: 'utility' }, { label: ')', value: ')', tone: 'utility' },
+    { label: 'AC', action: clear, tone: 'utility' },
+    { label: '7', value: '7' }, { label: '8', value: '8' }, { label: '9', value: '9' }, { label: '÷', value: '/', tone: 'operator' },
+    { label: '4', value: '4' }, { label: '5', value: '5' }, { label: '6', value: '6' }, { label: '×', value: '*', tone: 'operator' },
+    { label: '1', value: '1' }, { label: '2', value: '2' }, { label: '3', value: '3' }, { label: '−', value: '-', tone: 'operator' },
+    { label: '0', value: '0' }, { label: '.', value: '.' }, { label: '⌫', action: () => setExpression((value) => value.slice(0, -1)), tone: 'utility' }, { label: '+', value: '+', tone: 'operator' },
+  ];
+
+  return (
+    <div className="scientific-calculator">
+      <Card className="calculator-display" tone="navy">
+        <div className="calculator-display__top">
+          <button type="button" className="calculator-display__mode" onClick={() => setAdvanced((value) => !value)}>{advanced ? 'Asosiy' : 'Ilmiy'} · {angleMode.toUpperCase()}</button>
+          <button type="button" className="calculator-display__history" onClick={() => setShowHistory((value) => !value)} aria-label="Hisoblash tarixi">Tarix</button>
+        </div>
+        <div className="calculator-display__expression">{expression ? formatExpression(expression) : '0'}</div>
+        <div className="calculator-display__result">{result}</div>
+      </Card>
+      {advanced && (
+        <>
+          <div className="calculator-memory-grid">
+            {scientific.map((button) => <button key={button.label} type="button" className={button.active ? 'is-active' : ''} onClick={button.action}>{button.label}</button>)}
+          </div>
+          <div className="calculator-function-grid">
+            {functionKeys.map((button) => <button key={button.label} type="button" onClick={button.action}>{button.label}</button>)}
+          </div>
+        </>
+      )}
+      <div className="calculator-keypad">
+        {keypad.map((key, index) => (
+          <button key={`${String(key.label)}-${index}`} type="button" className={key.tone ? `tone-${key.tone}` : ''} onClick={key.action ?? (() => append(key.value ?? String(key.label)))}>{key.label}</button>
+        ))}
+        <button type="button" className="tone-equal calculator-keypad__equal" onClick={calculate}>=</button>
+      </div>
+      {showHistory && (
+        <section className="calculator-history">
+          <div className="calculator-history__header">
+            <h2>Hisoblash tarixi</h2>
+            {history.length > 0 && <button type="button" onClick={() => setHistory([])}>Tozalash</button>}
+          </div>
+          {history.length === 0 ? <p>Hali hisob-kitoblar yoʻq</p> : (
+            <div className="calculator-history__list">
+              {history.map((item) => (
+                <button type="button" key={item.id} onClick={() => { setExpression(item.expression.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, 'pi')); setResult(item.result); }}>
+                  <span>{item.expression}</span><strong>= {item.result}</strong>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function ConstructionCalculators() {
   const t = useT(calcI18n);
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<CategoryKey | 'all'>('all');

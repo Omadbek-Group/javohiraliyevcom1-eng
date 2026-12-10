@@ -1,1 +1,217 @@
 .calc-banner{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:18px;background:var(--c-navy);color:#fff;margin-bottom:16px}.calc-banner p{margin:6px 0 0;color:#dbe4f2;font-size:12px}.calc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:18px}.calc-grid>*{min-height:92px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px}.calc-sketch{height:108px;border-radius:18px;background:var(--c-surface-2);display:grid;place-items:center;margin-bottom:16px;color:var(--c-primary)}.calc-sketch svg{width:90%;height:90%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.calc-sketch text{fill:currentColor;stroke:none;font-size:12px;font-family:inherit}.calc-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}.calc-results>*{display:flex;flex-direction:column;gap:6px}.calc-results strong{font-size:20px;color:var(--c-navy)}
+.calc-screen .screen__content {
+  gap: var(--s-3);
+  padding-top: var(--s-2);
+  padding-bottom: calc(var(--bottomnav-h) + var(--safe-bottom) + var(--s-5));
+}
+.calc-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  min-height: 44px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+}
+.calc-mode-switch button {
+  border-radius: 10px;
+  color: var(--c-text-2);
+  font-weight: var(--fw-semibold);
+}
+.calc-mode-switch button.is-active {
+  background: var(--c-surface);
+  color: var(--c-primary);
+  box-shadow: var(--shadow-1);
+}
+.scientific-calculator {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.calculator-display {
+  min-height: 112px;
+  padding: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  text-align: right;
+}
+.calculator-display__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 18px;
+  color: rgba(255,255,255,.68);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+.calculator-display__mode,
+.calculator-display__history {
+  min-height: 30px;
+  border-radius: var(--r-pill);
+  color: rgba(255,255,255,.86);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+.calculator-display__mode {
+  padding: 0 var(--s-3);
+  background: rgba(255,255,255,.10);
+}
+.calculator-display__history {
+  padding: 0 var(--s-2);
+  color: #fff;
+}
+.calculator-display__expression {
+  min-height: 24px;
+  overflow: hidden;
+  color: rgba(255,255,255,.78);
+  font-size: var(--fs-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.calculator-display__result {
+  min-height: 44px;
+  overflow: hidden;
+  color: #fff;
+  font-size: var(--fs-3xl);
+  font-weight: var(--fw-bold);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.calculator-memory-grid,
+.calculator-function-grid,
+.calculator-keypad {
+  display: grid;
+  gap: 7px;
+}
+.calculator-memory-grid,
+.calculator-function-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.calculator-keypad {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.calculator-memory-grid button,
+.calculator-function-grid button,
+.calculator-keypad button {
+  min-width: 0;
+  height: 44px;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-1);
+  color: var(--c-text);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  transition: transform 100ms var(--ease), background 150ms var(--ease);
+  touch-action: manipulation;
+}
+.calculator-memory-grid button:active,
+.calculator-function-grid button:active,
+.calculator-keypad button:active {
+  transform: scale(.94);
+  background: var(--c-surface-2);
+}
+.calculator-memory-grid button.is-active,
+.calculator-function-grid button.is-active {
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+.calculator-function-grid button {
+  height: 40px;
+  font-size: var(--fs-sm);
+  background: var(--c-navy-soft);
+  box-shadow: none;
+}
+.calculator-keypad button {
+  height: 52px;
+  font-size: var(--fs-lg);
+}
+.calculator-keypad button.tone-operator {
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+.calculator-keypad button.tone-utility {
+  background: var(--c-surface-2);
+  color: var(--c-text-2);
+  font-size: var(--fs-sm);
+}
+.calculator-keypad button.tone-equal,
+.calculator-keypad__equal {
+  background: var(--c-primary);
+  color: var(--c-on-primary);
+  box-shadow: var(--shadow-primary);
+}
+.calculator-keypad__equal {
+  grid-column: span 4;
+  height: 48px !important;
+}
+.calculator-history {
+  border-top: 1px solid var(--c-border);
+  padding-top: var(--s-4);
+}
+.calculator-history__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+}
+.calculator-history__header h2 {
+  font-size: var(--fs-md);
+}
+.calculator-history__header button {
+  min-height: 36px;
+  color: var(--c-danger);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.calculator-history > p {
+  color: var(--c-text-3);
+  text-align: center;
+  padding: var(--s-5) 0;
+}
+.calculator-history__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.calculator-history__list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 52px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  text-align: right;
+}
+.calculator-history__list button span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.calculator-history__list button strong {
+  flex: none;
+  color: var(--c-primary);
+}
+@media (max-width: 360px) {
+  .calculator-memory-grid,
+  .calculator-function-grid,
+  .calculator-keypad {
+    gap: 5px;
+  }
+  .calculator-memory-grid button,
+  .calculator-function-grid button {
+    height: 38px;
+  }
+  .calculator-keypad button {
+    height: 48px;
+  }
+}
