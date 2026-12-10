@@ -35,14 +35,51 @@ function formatOut(o: Out, unit: (u: UnitSym) => string): string {
 
 export function CalcHub() {
   const t = useT(calcI18n);
-  const [mode, setMode] = useState<'scientific' | 'construction'>('scientific');
+  const [mode, setMode] = useState<'basic' | 'scientific' | 'construction'>('basic');
+  const [showTools, setShowTools] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+
+  if (mode === 'construction') {
+    return (
+      <Screen title={t('title')} back={false} large actions={<IconButton icon="save" label={t('saved')} onClick={() => navigate('savedCalculations')} />}>
+        <Button block variant="secondary" onClick={() => setMode('basic')}>Kalkulyatorga qaytish</Button>
+        <ConstructionCalculators />
+      </Screen>
+    );
+  }
+
   return (
-    <Screen title={t('title')} back={false} actions={<IconButton icon="save" label={t('saved')} onClick={() => navigate('savedCalculations')} />} className="calc-screen">
-      <div className="calc-mode-switch" role="tablist" aria-label={t('title')}>
-        <button type="button" role="tab" aria-selected={mode === 'scientific'} className={mode === 'scientific' ? 'is-active' : ''} onClick={() => setMode('scientific')}>Oddiy kalkulyator</button>
-        <button type="button" role="tab" aria-selected={mode === 'construction'} className={mode === 'construction' ? 'is-active' : ''} onClick={() => setMode('construction')}>Qurilish hisoblari</button>
+    <Screen noTopBar className="calc-screen calc-screen--iphone">
+      <div className="iphone-calculator">
+        <div className="iphone-toolbar">
+          <button type="button" aria-label="Hisoblash tarixi" aria-expanded={showHistory} onClick={() => setShowHistory((value) => !value)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3.5 11a8.5 8.5 0 1 1 2.2 5.7M3.5 5.5V11h5.5M12 7v5l3.2 2" />
+            </svg>
+          </button>
+          <span />
+          <button type="button" aria-label="Kalkulyator vositalari" aria-expanded={showTools} onClick={() => setShowTools((value) => !value)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="2.5" width="14" height="19" rx="3" />
+              <path d="M8.5 6h7M8.5 10.5h2M13.5 10.5h2M8.5 14.5h2M13.5 14.5h2M8.5 18h2M13.5 18h2" />
+            </svg>
+          </button>
+        </div>
+        {showTools && (
+          <div className="iphone-tools-menu" role="menu">
+            <button type="button" role="menuitem" onClick={() => { setMode(mode === 'scientific' ? 'basic' : 'scientific'); setShowTools(false); }}>
+              {mode === 'scientific' ? 'Oddiy kalkulyator' : 'Ilmiy funksiyalar'}
+            </button>
+            <button type="button" role="menuitem" onClick={() => setMode('construction')}>Qurilish hisoblari</button>
+            <button type="button" role="menuitem" onClick={() => navigate('savedCalculations')}>Saqlangan hisob-kitoblar</button>
+          </div>
+        )}
+        <ScientificCalculator
+          advanced={mode === 'scientific'}
+          showHistory={showHistory}
+          onToggleHistory={() => setShowHistory((value) => !value)}
+        />
       </div>
-      {mode === 'scientific' ? <ScientificCalculator /> : <ConstructionCalculators />}
     </Screen>
   );
 }
@@ -50,7 +87,7 @@ export function CalcHub() {
 type CalculatorHistory = { id: number; expression: string; result: string };
 
 function formatExpression(expression: string): string {
-  return expression.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−').replace(/\bpi\b/g, 'π');
+  return expression.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−').replace(/\bpi\b/g, 'π').replace(/(\d)\.(\d)/g, '$1,$2');
 }
 
 function evaluateExpression(expression: string, angleMode: 'deg' | 'rad'): number {
@@ -72,11 +109,11 @@ function evaluateExpression(expression: string, angleMode: 'deg' | 'rad'): numbe
   };
   const parseTerm = (): number => {
     let value = parseUnary();
-    while (index < tokens.length && (tokens[index] === '*' || tokens[index] === '/' || tokens[index] === '%')) {
+    while (index < tokens.length && (tokens[index] === '*' || tokens[index] === '/')) {
       const op = tokens[index++];
       const right = parseUnary();
       if (op === '/' && right === 0) throw new Error('Nolga bo‘lish mumkin emas');
-      value = op === '*' ? value * right : op === '/' ? value / right : value % right;
+      value = op === '*' ? value * right : value / right;
     }
     return value;
   };
@@ -101,6 +138,10 @@ function evaluateExpression(expression: string, angleMode: 'deg' | 'rad'): numbe
       let result = 1;
       for (let i = 2; i <= value; i++) result *= i;
       value = result;
+    }
+    while (tokens[index] === '%') {
+      index++;
+      value /= 100;
     }
     return value;
   };
@@ -146,13 +187,20 @@ function evaluateExpression(expression: string, angleMode: 'deg' | 'rad'): numbe
   return result;
 }
 
-function ScientificCalculator() {
+function ScientificCalculator({
+  advanced,
+  showHistory,
+  onToggleHistory,
+}: {
+  advanced: boolean;
+  showHistory: boolean;
+  onToggleHistory: () => void;
+}) {
   const [expression, setExpression] = useState('');
   const [result, setResult] = useState('0');
+  const [calculated, setCalculated] = useState(false);
   const [angleMode, setAngleMode] = useState<'deg' | 'rad'>('deg');
   const [inverse, setInverse] = useState(false);
-  const [advanced, setAdvanced] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
   const [memory, setMemory] = useState(0);
   const [history, setHistory] = useState<CalculatorHistory[]>(() => {
     try { return JSON.parse(localStorage.getItem('usta360-calculator-history') ?? '[]') as CalculatorHistory[]; } catch { return []; }
@@ -162,25 +210,44 @@ function ScientificCalculator() {
     localStorage.setItem('usta360-calculator-history', JSON.stringify(history));
   }, [history]);
 
-  const append = (value: string) => setExpression((current) => current + value);
-  const clear = () => { setExpression(''); setResult('0'); };
+  const append = (value: string) => {
+    setExpression((current) => calculated && /^[0-9.]$/.test(value) ? value : current + value);
+    setCalculated(false);
+  };
+  const clear = () => { setExpression(''); setResult('0'); setCalculated(false); };
+  const backspace = () => { setExpression((value) => value.slice(0, -1)); setCalculated(false); };
+  const toggleSign = () => {
+    setExpression((current) => {
+      const match = current.match(/(^|[+\-*/^(])(\d*\.?\d+)$/);
+      if (!match) return current ? `-(${current})` : `-${result}`;
+      const token = match[2];
+      if (!token) return current;
+      const start = current.length - token.length;
+      const number = token.startsWith('-') ? token.slice(1) : `-${token}`;
+      return current.slice(0, start) + number;
+    });
+    setCalculated(false);
+  };
   const calculate = () => {
     if (!expression.trim()) return;
     try {
       const value = evaluateExpression(expression, angleMode);
       const formatted = Number.isInteger(value) ? String(value) : Number(value.toPrecision(12)).toString();
       setResult(formatted);
+      setCalculated(true);
       setHistory((items) => [{ id: Date.now(), expression: formatExpression(expression), result: formatted }, ...items].slice(0, 30));
     } catch (error) {
       setResult(error instanceof Error ? error.message : 'Xato');
+      setCalculated(true);
     }
   };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (/^[0-9+\-*/().%^]$/.test(event.key)) append(event.key);
+      if (event.key === ',') append('.');
       if (event.key === 'Enter' || event.key === '=') { event.preventDefault(); calculate(); }
-      if (event.key === 'Backspace') setExpression((value) => value.slice(0, -1));
+      if (event.key === 'Backspace') backspace();
       if (event.key === 'Escape') clear();
     };
     window.addEventListener('keydown', onKey);
@@ -207,30 +274,35 @@ function ScientificCalculator() {
     { label: 'π', action: () => append('pi') },
     { label: 'e', action: () => append('e') },
   ];
-  const keypad: { label: ReactNode; value?: string; action?: () => void; tone?: 'operator' | 'equal' | 'utility' }[] = [
-    { label: angleMode === 'deg' ? 'DEG' : 'RAD', action: () => setAngleMode((mode) => mode === 'deg' ? 'rad' : 'deg'), tone: 'utility' },
-    { label: '(', value: '(', tone: 'utility' }, { label: ')', value: ')', tone: 'utility' },
+  const keypad: { label: ReactNode; value?: string; action?: () => void; tone?: 'operator' | 'equal' | 'utility'; ariaLabel?: string }[] = [
+    { label: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 12l6 7h12V5H9Z" /><path d="m13 9 5 6m0-6-5 6" /></svg>, action: backspace, tone: 'utility', ariaLabel: 'Orqaga oʻchirish' },
     { label: 'AC', action: clear, tone: 'utility' },
-    { label: '7', value: '7' }, { label: '8', value: '8' }, { label: '9', value: '9' }, { label: '÷', value: '/', tone: 'operator' },
-    { label: '4', value: '4' }, { label: '5', value: '5' }, { label: '6', value: '6' }, { label: '×', value: '*', tone: 'operator' },
-    { label: '1', value: '1' }, { label: '2', value: '2' }, { label: '3', value: '3' }, { label: '−', value: '-', tone: 'operator' },
-    { label: '0', value: '0' }, { label: '.', value: '.' }, { label: '⌫', action: () => setExpression((value) => value.slice(0, -1)), tone: 'utility' }, { label: '+', value: '+', tone: 'operator' },
+    { label: '%', value: '%', tone: 'utility' },
+    { label: '÷', value: '/', tone: 'operator' },
+    { label: '7', value: '7' }, { label: '8', value: '8' }, { label: '9', value: '9' }, { label: '×', value: '*', tone: 'operator' },
+    { label: '4', value: '4' }, { label: '5', value: '5' }, { label: '6', value: '6' }, { label: '−', value: '-', tone: 'operator' },
+    { label: '1', value: '1' }, { label: '2', value: '2' }, { label: '3', value: '3' }, { label: '+', value: '+', tone: 'operator' },
+    { label: '+/−', action: toggleSign, tone: 'utility' }, { label: '0', value: '0' },
+    { label: ',', action: () => append('.'), tone: 'utility' },
+    { label: '=', action: calculate, tone: 'equal' },
   ];
+  const displayResult = calculated ? result.replace(/(\d)\.(\d)/g, '$1,$2') : expression ? formatExpression(expression) : '0';
+  const displayFontSize = Math.min(84, Math.max(28, 620 / displayResult.length));
 
   return (
     <div className="scientific-calculator">
-      <Card className="calculator-display" tone="navy">
-        <div className="calculator-display__top">
-          <button type="button" className="calculator-display__mode" onClick={() => setAdvanced((value) => !value)}>{advanced ? 'Asosiy' : 'Ilmiy'} · {angleMode.toUpperCase()}</button>
-          <button type="button" className="calculator-display__history" onClick={() => setShowHistory((value) => !value)} aria-label="Hisoblash tarixi">Tarix</button>
-        </div>
-        <div className="calculator-display__expression">{expression ? formatExpression(expression) : '0'}</div>
-        <div className="calculator-display__result">{result}</div>
-      </Card>
+      <div className="calculator-display" aria-live="polite">
+        <div className="calculator-display__expression">{calculated ? formatExpression(expression) : ''}</div>
+        <div className="calculator-display__result" style={{ fontSize: `${displayFontSize}px` }}>{displayResult}</div>
+      </div>
       {advanced && (
         <>
+          <div className="calculator-angle-row">
+            <button type="button" onClick={() => setAngleMode((mode) => mode === 'deg' ? 'rad' : 'deg')}>{angleMode.toUpperCase()}</button>
+            <button type="button" onClick={() => setInverse((value) => !value)} className={inverse ? 'is-active' : ''}>2nd</button>
+          </div>
           <div className="calculator-memory-grid">
-            {scientific.map((button) => <button key={button.label} type="button" className={button.active ? 'is-active' : ''} onClick={button.action}>{button.label}</button>)}
+            {scientific.filter((button) => button.label !== '2nd').map((button) => <button key={button.label} type="button" onClick={button.action}>{button.label}</button>)}
           </div>
           <div className="calculator-function-grid">
             {functionKeys.map((button) => <button key={button.label} type="button" onClick={button.action}>{button.label}</button>)}
@@ -239,20 +311,25 @@ function ScientificCalculator() {
       )}
       <div className="calculator-keypad">
         {keypad.map((key, index) => (
-          <button key={`${String(key.label)}-${index}`} type="button" className={key.tone ? `tone-${key.tone}` : ''} onClick={key.action ?? (() => append(key.value ?? String(key.label)))}>{key.label}</button>
+          <button key={index} type="button" className={key.tone ? `tone-${key.tone}` : ''} aria-label={key.ariaLabel} onClick={key.action ?? (() => append(key.value ?? String(key.label)))}>{key.label}</button>
         ))}
-        <button type="button" className="tone-equal calculator-keypad__equal" onClick={calculate}>=</button>
       </div>
       {showHistory && (
         <section className="calculator-history">
           <div className="calculator-history__header">
             <h2>Hisoblash tarixi</h2>
             {history.length > 0 && <button type="button" onClick={() => setHistory([])}>Tozalash</button>}
+            <button type="button" aria-label="Tarix oynasini yopish" onClick={onToggleHistory}>Yopish</button>
           </div>
           {history.length === 0 ? <p>Hali hisob-kitoblar yoʻq</p> : (
             <div className="calculator-history__list">
               {history.map((item) => (
-                <button type="button" key={item.id} onClick={() => { setExpression(item.expression.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, 'pi')); setResult(item.result); }}>
+                <button type="button" key={item.id} onClick={() => {
+                  setExpression(item.expression.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, 'pi').replace(/(\d),(\d)/g, '$1.$2'));
+                  setResult(item.result);
+                  setCalculated(true);
+                  onToggleHistory();
+                }}>
                   <span>{item.expression}</span><strong>= {item.result}</strong>
                 </button>
               ))}
@@ -273,18 +350,16 @@ function ConstructionCalculators() {
     return CALCULATORS.filter((c) => (cat === 'all' || c.category === cat) && (!s || t(`names.${c.id}` as never).toLowerCase().includes(s)));
   }, [q, cat, t]);
   return (
-    <Screen title={t('title')} back={false} large actions={<IconButton icon="save" label={t('saved')} onClick={() => navigate('savedCalculations')} />}>
-      <div className="stack">
-        <SearchField value={q} onChange={setQ} placeholder={t('search')} label={t('search')} />
-        <Tabs label={t('title')} value={cat} onChange={setCat}
-          options={[{ value: 'all', label: '∗' }, ...CATEGORIES.map((c) => ({ value: c, label: t(`categories.${c}` as never) }))]} />
-        {list.length === 0 ? <EmptyState icon="search" title={t('noResults')} /> : (
-          <ListGroup>
-            {list.map((c) => <ListItem key={c.id} icon={iconOf(c.id)} title={t(`names.${c.id}` as never)} subtitle={t(`categories.${c.category}` as never)} chevron onPress={() => navigate('calcDetail', { id: c.id })} />)}
-          </ListGroup>
-        )}
-      </div>
-    </Screen>
+    <div className="stack">
+      <SearchField value={q} onChange={setQ} placeholder={t('search')} label={t('search')} />
+      <Tabs label={t('title')} value={cat} onChange={setCat}
+        options={[{ value: 'all', label: '∗' }, ...CATEGORIES.map((c) => ({ value: c, label: t(`categories.${c}` as never) }))]} />
+      {list.length === 0 ? <EmptyState icon="search" title={t('noResults')} /> : (
+        <ListGroup>
+          {list.map((c) => <ListItem key={c.id} icon={iconOf(c.id)} title={t(`names.${c.id}` as never)} subtitle={t(`categories.${c.category}` as never)} chevron onPress={() => navigate('calcDetail', { id: c.id })} />)}
+        </ListGroup>
+      )}
+    </div>
   );
 }
 

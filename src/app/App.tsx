@@ -63,7 +63,7 @@ export function App() {
     setBooting(false);
   }, []);
 
-  const showNav = Boolean((ROUTES[top.name] as { nav?: boolean }).nav);
+  const showNav = top.name !== 'calcHub' && Boolean((ROUTES[top.name] as { nav?: boolean }).nav);
 
   return (
     <div className="app">

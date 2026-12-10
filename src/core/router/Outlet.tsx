@@ -65,7 +65,7 @@ function Page({ layer, screens, onExited, NotFound }: { layer: Layer; screens: S
   return (
     <section
       ref={ref}
-      className={cx('page', anim, exiting && 'page--exiting', isTabRoot(entry.name) && 'page--with-nav')}
+      className={cx('page', anim, exiting && 'page--exiting', isTabRoot(entry.name) && 'page--with-nav', entry.name === 'calcHub' && 'page--calculator')}
       aria-hidden={exiting || undefined}
       inert={exiting || undefined}
       onScroll={(e) => {
