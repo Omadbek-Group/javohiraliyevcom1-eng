@@ -170,6 +170,18 @@ def cleanup_expired(scan_root: Path) -> int:
     return removed
 
 
+def count_active(scan_root: Path) -> int:
+    """Jobs still uploading, queued or processing (they hold disk space and worker time)."""
+    active = 0
+    for d in scan_root.iterdir() if scan_root.exists() else []:
+        try:
+            job = json.loads((d / "job.json").read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        active += job.get("state") in ACTIVE_STATES
+    return active
+
+
 def public_view(job: Job) -> Job:
     """What the API returns for a job (no internal fields, no server paths or engine logs)."""
     return {k: v for k, v in job.items() if k not in INTERNAL_FIELDS}

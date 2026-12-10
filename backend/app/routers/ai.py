@@ -8,6 +8,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from ..ai import architect, errors, images
 from ..ai.errors import AiError
 from ..ai.ratelimit import TokenBucket, retry_after_header
+from ..clientip import client_ip
 from ..ai.schemas import MAX_NOTES, ArchitectRequest, ArchitectResponse, RemontResponse, RemontStyle
 from ..config import get_settings
 
@@ -27,13 +28,8 @@ def _sniff(data: bytes) -> str | None:
     return next((mime for magic, mime in _MAGIC.items() if data.startswith(magic)), None)
 
 
-def _client_key(request: Request) -> str:
-    # shortcut: direct client IP only; read X-Forwarded-For once the backend sits behind a trusted proxy.
-    return request.client.host if request.client else "unknown"
-
-
 def _limit(bucket: TokenBucket, request: Request) -> None:
-    wait = bucket.take(_client_key(request))
+    wait = bucket.take(client_ip(request))
     if wait > 0:
         raise HTTPException(429, detail=errors.RATE_LIMITED, headers=retry_after_header(wait))
 

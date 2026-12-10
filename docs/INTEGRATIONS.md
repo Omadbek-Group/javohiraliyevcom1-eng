@@ -37,6 +37,8 @@ In the app: **Profil → Sozlamalar → Server manzili** (`settings.serverUrl`),
 | `USTA_ENV` | `development` / `production` |
 | `USTA_CORS_ORIGINS` | extra comma-separated CORS origins |
 | `USTA_MAX_UPLOAD_MB` | request body limit (default 500 MB); larger requests get HTTP 413 |
+| `USTA_PROXY_HOPS` | reverse proxies in front of the app that append `X-Forwarded-For` (0 = direct, HF Space = 1). Rate limits use the client address found that many entries from the right; if every user hits one limit, this value is too low |
+| `SCAN_MAX_ACTIVE_JOBS` | unfinished Smart Scan jobs accepted at once (default 10); more → HTTP 503 `SCAN_BUSY`. New jobs per client are limited to 6 per hour (HTTP 429) |
 | `USTA_STORAGE_DIR` | where uploads/jobs are stored (default `backend/storage`, git-ignored) |
 
 Feature-specific variables (`ANTHROPIC_*`, `IMAGE_API_*`, `SCAN_GPU_*`, `AUTH_SECRET`, `SMS_*`) are described in the sections of the owning features below.

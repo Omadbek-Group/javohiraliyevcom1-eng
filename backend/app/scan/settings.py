@@ -36,6 +36,8 @@ class ScanSettings(BaseSettings):
     scan_max_video_mb: int = Field(default=500, ge=1, le=4096)
     scan_chunk_mb: int = Field(default=4, ge=1, le=32)
     scan_retention_hours: int = Field(default=72, ge=1, le=24 * 30)
+    # Unfinished jobs the server accepts at once (each may hold up to scan_max_video_mb on disk).
+    scan_max_active_jobs: int = Field(default=10, ge=1, le=1000)
 
     @property
     def max_video_bytes(self) -> int:

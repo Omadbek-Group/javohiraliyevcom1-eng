@@ -14,6 +14,6 @@ COPY --chown=user app ./app
 RUN mkdir -p /app/storage && chown user /app/storage
 
 USER user
-ENV USTA_ENV=production QT_QPA_PLATFORM=offscreen
+ENV USTA_ENV=production QT_QPA_PLATFORM=offscreen USTA_PROXY_HOPS=1
 EXPOSE 7860
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860}"]
