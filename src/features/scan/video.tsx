@@ -52,6 +52,9 @@ function Unavailable({ message }: { message: string }) {
 }
 
 /** Video scan for phones without ARCore: guided recording, 3D rebuilt on the server. */
+
+const UPLOAD_ERRORS = ['RATE_LIMITED', 'SCAN_BUSY', 'UNSUPPORTED_FILE_TYPE', 'VIDEO_TOO_LARGE'] as const;
+const isUploadError = (code: string): code is (typeof UPLOAD_ERRORS)[number] => (UPLOAD_ERRORS as readonly string[]).includes(code);
 export function VideoScanHub() {
   const t = useT(scanI18n);
   const { caps, error, loading } = useCapabilities();
@@ -107,7 +110,9 @@ export function ScanStart() {
       navigate('scanJob', { jobId: job.id }, { replace: true });
     } catch (e) {
       setProgress(null);
-      if (!ctrl.current.signal.aborted) toast.error(scanErrorCode(e) ?? apiErrorMessage(e));
+      if (ctrl.current.signal.aborted) return;
+      const code = scanErrorCode(e);
+      toast.error(code && isUploadError(code) ? t(`uploadError.${code}`) : apiErrorMessage(e));
     }
   };
 
